@@ -2,6 +2,68 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
+<script>/* 離開遊戲（回大廳、切到別的分頁或 App）聲音就停，回來接著播。每款遊戲同一段，放在 <head> 最前面、所有程式之前；原稿和測試在大廳儲存庫 tools/leave-sound/ */
+(function () {
+  var away = false, ctxs = [], els = new Set(), held = new Set(), late = new Set(), one = null, retry = false;
+  var quiet = function (p) { if (p && p.catch) p.catch(function () {}); };
+  // 音訊引擎：離開時停住；離開中遊戲自己要叫醒的，記下來等回來再叫
+  ['AudioContext', 'webkitAudioContext'].forEach(function (k) {
+    if (!window[k] || typeof Proxy === 'undefined') return;
+    window[k] = new Proxy(window[k], { construct: function (T, a, N) {
+      var c = Reflect.construct(T, a, N), resume = c.resume, suspend = c.suspend;
+      var it = { c: c, on: false, wake: function () { return resume.call(c); }, stop: function () { return suspend.call(c); } };
+      c.resume = function () { if (!away) return resume.call(c); it.on = true; return Promise.resolve(); };
+      c.suspend = function () { it.on = false; return suspend.call(c); };
+      ctxs.push(it); if (away) { it.on = true; quiet(it.stop()); }
+      return c;
+    } });
+  });
+  // 音檔（音樂、環境音、配音）：離開時暫停；離開中才要播的，等回來再播（不循環的只留最後一個，才不會一次全部響）
+  var M = HTMLMediaElement.prototype, play = M.play, pause = M.pause;
+  M.play = function () {
+    if (away) { if (!this.loop) { if (one && one !== this) held.delete(one); one = this; } held.add(this); return Promise.resolve(); }
+    els.forEach(function (e) { if (e.paused || e.ended) els.delete(e); }); els.add(this); return play.call(this);
+  };
+  M.pause = function () { held.delete(this); return pause.call(this); };
+  // 一個音一個音排的（合成音樂、音效）：離開中不排，不然全部擠在同一刻，回來會一次爆出來；一直響的底噪等回來再開始
+  ['AudioScheduledSourceNode', 'AudioBufferSourceNode', 'OscillatorNode', 'ConstantSourceNode'].forEach(function (k) {
+    var P = window[k] && window[k].prototype; if (!P) return;
+    var own = function (n) { return Object.prototype.hasOwnProperty.call(P, n); }, start = P.start, stop = P.stop;
+    var end = function (n, ms) { setTimeout(function () { n.dispatchEvent(new Event('ended')); }, ms); };
+    if (own('start')) P.start = function () {
+      if (!away) return start.apply(this, arguments);
+      this._skip = true;
+      if (this.buffer !== undefined && !this.loop) return end(this, this.buffer ? this.buffer.duration * 1000 : 0);
+      this._go = function () { start.call(this); }; late.add(this);
+    };
+    if (own('stop')) P.stop = function () {
+      if (!this._skip) return stop.apply(this, arguments);
+      if (late.delete(this)) end(this, 0);
+    };
+  });
+  var S = window.speechSynthesis;
+  if (S && S.speak) { var speak = S.speak; try { S.speak = function (u) { if (!away) speak.call(S, u); }; } catch (e) {} }
+  function leave() {
+    if (away) return; away = true; one = null;
+    ctxs.forEach(function (it) { if (it.c.state === 'closed') return; it.on = it.on && retry || it.c.state !== 'suspended'; quiet(it.stop()); });
+    els.forEach(function (e) { if (!e.paused && !e.ended) { pause.call(e); held.add(e); } });
+    if (S) try { S.cancel(); } catch (e) {}
+  }
+  function wake() {
+    retry = false;
+    ctxs.forEach(function (it) { if (!it.on || it.c.state === 'closed') return; if (it.c.state === 'running') { it.on = false; return; } retry = true; quiet(it.wake()); });
+    held.forEach(function (e) { retry = true; els.add(e); var p = play.call(e); if (p && p.then) p.then(function () { held.delete(e); }, function (x) { if (!x || x.name !== 'NotAllowedError') held.delete(e); }); else held.delete(e); });
+  }
+  function back() {
+    if (!away) return; away = false; wake();
+    late.forEach(function (n) { n._skip = false; try { n._go(); } catch (e) {} }); late.clear();
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) leave(); else back(); }, true);
+  window.addEventListener('pagehide', leave, true); window.addEventListener('pageshow', back, true);
+  // 碰得到畫面＝人回來了；iPhone 有時要等玩家碰一下才准出聲，碰到再試一次
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (k) { window.addEventListener(k, function () { if (away) back(); else if (retry) wake(); }, { capture: true, passive: true }); });
+})();
+</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
   <title>魔蝕milner</title>
   <meta name="theme-color" content="#05060a">
