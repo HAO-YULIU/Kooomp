@@ -10,7 +10,7 @@ const N = +(process.argv[2] || 1);
 // 失敗場：LOSE=1 → 一路玩到第四幕，然後照真人會輸的方式輸掉（守夜人是真的 AI、真的來抓），再按「從第四幕開頭重來」，確認大家都回到開頭。
 //   1 人＝力氣和復活用完；2、4 人＝全員被拖進蝕巢；3 人＝躲到時間到（倒數用開發者工具快轉，35 分鐘不用真的等）。
 const LOSE = process.env.LOSE === '1';
-const FROM = process.env.FROM || ''; // 只測某一段以後（例如 FROM=act4：用開發者工具跳過去；平常不用）
+const FROM = process.env.FROM || ''; // UNTIL=act2：進到那一段就停。FROM：只測某一段以後（例如 FROM=act4：用開發者工具跳過去；平常不用）
 
 (async () => {
   const W = await import('../../game/src/data/world-ch1.mjs');
@@ -90,10 +90,10 @@ const FROM = process.env.FROM || ''; // 只測某一段以後（例如 FROM=act4
       await p.clearTalk();
     });
     await host.shot('in-game');
-    if (FROM) { step(`（跳到 ${FROM}）`); await host.tap('#btn-devtools'); await sleep(800); await host.tap(host.page.locator('#devtools button', { hasText: FROM }).first()); await sleep(8000); await host.tap('#btn-devtools').catch(() => {}); await all((p) => p.clearTalk()); }
-    const seg = async () => (await host.st()).seg;
     const after = (s) => ['prologue', 'act1', 'act2', 'act3a', 'act3b', 'act3c', 'act4', 'epilogue'].indexOf(s);
-    const waitSeg = (s) => all((p) => p.waitFor((x) => window.__ml?.state.segment === x, s, { ms: 120000, label: `進到 ${s}` }));
+    if (FROM) { step(`（跳到 ${FROM}）`); await host.tap('#btn-devtools'); await sleep(800); await host.tap(host.page.locator('#devtools .dt-row').first().locator('button').nth(after(FROM))); await sleep(8000); await host.tap('#btn-devtools').catch(() => {}); await all((p) => p.clearTalk()); }
+    const seg = async () => (await host.st()).seg;
+    const waitSeg = async (s) => { await all((p) => p.waitFor((x) => window.__ml?.state.segment === x, s, { ms: 120000, label: `進到 ${s}` })); if (process.env.UNTIL === s) { step(`只測到這裡（UNTIL=${s}）`); throw new Error('到此為止'); } };
 
     // ================= 序幕：碼頭 → 大廳 → 宴會廳，聽傳聞，回答 P02 =================
     if (after(await seg()) <= 0) {
@@ -109,11 +109,11 @@ const FROM = process.env.FROM || ''; // 只測某一段以後（例如 FROM=act4
       const inputs = host.page.locator('#panel-body input');
       // 先故意答錯一次
       for (let k = 0; k < 3; k++) await host.type(inputs.nth(k), ['南翼', '紅色', '十二'][k]);
-      await host.tap(host.page.locator('#panel-body > div > div.row > button').last()); await sleep(1500);
+      await host.tap(host.page.locator('#panel-body > div:first-child > button').last()); await sleep(1500);
       host.log('答錯：', await host.status());
       await sleep(6000); // 答錯的冷卻
       for (let k = 0; k < 3; k++) await host.type(inputs.nth(k), ans[k]);
-      await host.tap(host.page.locator('#panel-body > div > div.row > button').last());
+      await host.tap(host.page.locator('#panel-body > div:first-child > button').last());
       await host.waitSolved('P02');
       await waitSeg('act1');
     }
@@ -213,6 +213,7 @@ const FROM = process.env.FROM || ''; // 只測某一段以後（例如 FROM=act4
           if (anomaly) await p.walk({ x: 0, z: -15, tol: 1.2 }, { label: '回頭' }); else await p.inspect(loopDoor);
         });
         await host.waitFor((n) => window.__ml.state.solved.includes('P09') || window.__ml.conn.request({ t: 'peek', pid: 'P09' }).then((r) => r.loop !== n), pk.loop, { ms: 60000, label: '長廊的下一趟' });
+        host.log('　→', JSON.stringify(await host.page.evaluate(async () => { const r = await window.__ml.conn.request({ t: 'peek', pid: 'P09' }), q = window.__w.me(); return { streak: r.streak, loop: r.loop, z: q.z, p: q.p.map((v) => +v.toFixed(1)), toast: document.getElementById('toast').textContent, target: window.__w.target()?.id, panel: !document.getElementById('panel').hidden, talk: !document.getElementById('dialog').hidden }; })));
         await sleep(1500);
       }
       if (!(await host.st()).solved.includes('P09')) host.issue('P09 異常長廊沒過');
@@ -238,7 +239,7 @@ const FROM = process.env.FROM || ''; // 只測某一段以後（例如 FROM=act4
       step('第三幕：書架迷宮：翻書（P14）、走到出口（P13）');
       await all((p) => p.walk({ x: 109 + P.indexOf(p) * 0.6, z: -4, tol: 1 }, { label: '迷宮入口' }));
       await host.inspect(TH('books'), { reach: 2.2 }); await host.checkLayout('P14');
-      await host.type(`${MAIN} .row input`, D.CHAPTER1.P14.ans[lang]); // 先用書號、頁碼翻開也可以；直接寫解出來的字
+      await host.type(host.page.locator(`${MAIN} .row`).last().locator('input'), D.CHAPTER1.P14.ans[lang]); // 先用書號、頁碼翻開也可以；直接寫解出來的字
       await host.tap(host.page.locator(`${MAIN} .row`).last().locator('button'));
       await solveCheck(host, 'P14');
       await all((p) => p.walk({ x: 127, z: -27, tol: 1.2 }, { label: '迷宮出口', maxMs: 400000 }));
@@ -357,7 +358,7 @@ const FROM = process.env.FROM || ''; // 只測某一段以後（例如 FROM=act4
         if (await p.page.evaluate(() => +getComputedStyle(document.getElementById('a4curtain')).opacity > 0.05)) { await sleep(9000); if (await p.page.evaluate(() => +getComputedStyle(document.getElementById('a4curtain')).opacity > 0.05)) p.issue('重來以後黑幕沒有拉開'); }
         p.log('重來：', JSON.stringify({ x: e.x, z: e.z, 倒數: await p.page.locator('#a4clock').innerText().catch(() => '') })); await p.shot('retry');
       }
-      result.lost = want; throw new Error('失敗場完成');
+      result.lost = want; throw new Error('到此為止');
     }
     if (after(await seg()) <= 6) {
       step('第四幕：被抓到就連點掙脫；鐵門（P26）走到一次後躲起來遠距解開');
@@ -403,7 +404,7 @@ const FROM = process.env.FROM || ''; // 只測某一段以後（例如 FROM=act4
     });
     result.reached = await seg();
   } catch (e) {
-    if (e.message !== '失敗場完成') {
+    if (e.message !== '到此為止') {
     console.log('測試中斷：', e.message.split('\n')[0]); issues.push(`測試中斷：${e.message.split('\n')[0]}`);
     for (const p of P) await p.shot('crash');
     }

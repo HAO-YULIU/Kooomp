@@ -6,7 +6,7 @@
 ## 進行中
 開始做一件事前在這裡登記；做完就移除。格式：`- 分支名稱：在做什麼（會動到的檔案或資料夾）`
 
-- `claude/modest-cori-cm7t1a`（2026-12-28，製作人交代）：①用機器人模擬真人 1、2、3、4 人各玩一次成功、一次失敗；②修第四幕追逐卡頓；③加強美術（先給製作人看截圖再上線）。會動 `game/src/logic/act4.mjs`、`game/src/logic/warden-ai.mjs`、`game/src/world/`、`game/src/art/`、`tools/e2e/`、`tools/test/`。
+- `claude/modest-cori-cm7t1a`（2026-12-28，製作人交代；**還沒進 main，等製作人看過截圖**）：①機器人模擬真人 1～4 人各玩一次成功、一次失敗；②修第四幕追逐卡頓（已完成）；③加強美術和恐怖美術（`game/src/art/age.mjs` 舊化與凹凸、`dread.mjs` 黑根、吊繭、血字、會閉上的眼睛、霧）；④魔杖咒語 3 種加到 7 種、25 件可以用魔杖搬的東西、18 個彩蛋（資料 `game/src/data/magic.mjs`，玩法 `game/src/logic/magic.mjs`）；⑤修第二幕長廊走完 8 趟門不開。會動 `game/src/`、`server/room.mjs`（咒語轉發給隊友）、`prototype/src/spells.mjs`、`tools/`。
 
 
 

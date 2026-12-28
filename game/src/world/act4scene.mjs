@@ -1,6 +1,9 @@
 // 第四幕的特別場景（灰盒）：屋頂的符文石板（P29）、機械室的大齒輪與鐘擺、蝕巢的黑根、屋頂的月亮。
 import * as THREE from 'three';
+import { mergeGeometries } from '../../../prototype/vendor/addons/utils/BufferGeometryUtils.js';
 import { ROOF, ROOF_AT } from '../data/act4-ch1.mjs';
+import { ROOMS } from '../data/world-ch1.mjs';
+import { rootGeo, rootMat } from '../art/dread.mjs';
 import { bloodPool, bloodSplat, bloodTrail, wallSmear, bones, buildVictim } from '../art/gore.mjs';
 
 function runeTexture(ch) {
@@ -12,6 +15,7 @@ function runeTexture(ch) {
   return new THREE.CanvasTexture(c);
 }
 
+const NEST_H = ROOMS.find((r) => r.id === 'a4_nest').h;
 export function createAct4Scene(scene) {
   const root = new THREE.Group(); root.userData.static = true; scene.add(root); // static：不會移動的場景，world.mjs 只畫玩家附近房間的部分
   // ---- 屋頂的石板 ----
@@ -29,7 +33,7 @@ export function createAct4Scene(scene) {
   root.add(moonlight, moonlight.target);
   const sky = new THREE.HemisphereLight('#6070a0', '#101018', 0); root.add(sky);
   // ---- 機械室：大齒輪、鐘擺 ----
-  const iron = new THREE.MeshStandardMaterial({ color: '#4a3e30', metalness: 0.6, roughness: 0.5 });
+  const iron = new THREE.MeshStandardMaterial({ color: '#6a5a44', metalness: 0.35, roughness: 0.55 });
   const gears = [];
   for (const [x, y, z, r] of [[152, 4, 12.4, 2.4], [157, 6, 17.6, 3.2], [161, 3, 4.6, 1.8], [149, 7, 17.6, 2]]) {
     const g = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.3, 24), iron); g.rotation.x = Math.PI / 2; g.position.set(x, y, z); root.add(g); gears.push(g);
@@ -39,12 +43,16 @@ export function createAct4Scene(scene) {
   const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 8, 6), iron); rod.position.y = -4; pend.add(rod);
   const bob = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.2, 20), new THREE.MeshStandardMaterial({ color: '#8a6a2a', metalness: 0.8, roughness: 0.3 })); bob.rotation.x = Math.PI / 2; bob.position.y = -8; pend.add(bob);
   // ---- 蝕巢：牆上和地上的黑根 ----
-  const rootMat = new THREE.MeshStandardMaterial({ color: '#0a0608', roughness: 0.4, emissive: '#180208' });
-  for (let i = 0; i < 26; i++) {
-    const len = 2 + Math.random() * 4;
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.16, len, 5), rootMat);
-    m.position.set(166 + Math.random() * 6.5, Math.random() * 3.5, -1.5 + Math.random() * 7); m.rotation.set(Math.random() * 2, Math.random() * 3, Math.random() * 2); root.add(m);
+  // 2026-12-28：原本是直直的棍子，換成從天花板、牆角彎彎曲曲長下來的根
+  const geos = [], rv = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+  for (let i = 0; i < 22; i++) { // 沿著牆：從天花板垂到地上（中間空出來，人要走得過去）
+    const a = (i / 22) * Math.PI * 2 + rv(i, 1) * 0.3, ex = 169 + Math.max(-3.6, Math.min(3.6, Math.cos(a) * 5.4)), ez = 2 + Math.max(-3.6, Math.min(3.6, Math.sin(a) * 5.4));
+    if (ex < 166 && Math.abs(ez - 2) < 1.6) continue; // 門口
+    const inx = (169 - ex) * 0.16, inz = (2 - ez) * 0.16, j = (k) => (rv(i, k) - 0.5) * 0.9;
+    geos.push(rootGeo([[ex + inx * 2.4, NEST_H, ez + inz * 2.4], [ex + inx + j(2), NEST_H * 0.72, ez + inz + j(3)], [ex + j(4) * 0.5, NEST_H * 0.4, ez + j(5) * 0.5], [ex + inx * 0.6, 0.25, ez + inz * 0.6], [ex + inx * 2.6 + j(6), 0.03, ez + inz * 2.6 + j(7)]], 0.17 - rv(i, 8) * 0.07, 0.03, { seg: 22, seed: i + 1 }));
   }
+  for (let i = 0; i < 12; i++) { const x = 166 + rv(i, 11) * 6, z = -1.2 + rv(i, 12) * 6.4, l = 0.7 + rv(i, 13) * 1.5; geos.push(rootGeo([[x, NEST_H, z], [x + 0.12, NEST_H - l * 0.5, z - 0.08], [x - 0.05, NEST_H - l, z + 0.05]], 0.05, 0.008, { seg: 8, seed: i + 50 })); } // 天花板垂下來的細根
+  root.add(new THREE.Mesh(mergeGeometries(geos), rootMat()));
   // 蝕巢地上的血：被拖進來的人留下的（帳號二）
   bloodPool(root, 169.5, 2, 1.3, { seed: 21 }); bloodPool(root, 167.2, -0.6, 0.6, { seed: 22 });
   bloodSplat(root, 172.82, 1.4, 3.5, { size: 1.3, name: 'drip', normal: [-1, 0, 0], spin: Math.PI });

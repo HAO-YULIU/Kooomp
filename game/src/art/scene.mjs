@@ -4,11 +4,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../../../prototype/vendor/addons/utils/BufferGeometryUtils.js';
 import { decorators } from '../world/art-hooks.mjs';
-import { DOORS } from '../data/world-ch1.mjs';
+import { DOORS, ROOMS } from '../data/world-ch1.mjs';
 import * as T from './textures.mjs';
 import * as P from './props.mjs';
 import { dressRoom, dressRoof, dressDock, dressDolls, chandelierFlames } from './dress.mjs';
 import { placeProp } from './models.mjs';
+import { agedPlane, bump } from './age.mjs';
 
 // ---------- 材質 ----------
 const M = {};
@@ -17,8 +18,8 @@ export const glow = (key, color, k = 1) => (M[key] ||= new THREE.MeshBasicMateri
 export const MAT = {
   wood: () => std('wood', { map: T.tile(T.planks('#4a2e1a'), 0.5, 0.5), roughness: 0.7 }),
   darkWood: () => std('darkWood', { map: T.tile(T.planks('#2a1a10'), 0.5, 0.5), roughness: 0.65 }),
-  brass: () => std('brass', { map: T.metal('#b08a3a'), metalness: 0.85, roughness: 0.35 }),
-  iron: () => std('iron', { map: T.metal('#3a3a3e'), metalness: 0.7, roughness: 0.5 }),
+  brass: () => std('brass', { map: T.metal('#b08a3a'), metalness: 0.6, roughness: 0.35 }),
+  iron: () => std('iron', { map: T.metal('#4a4a50'), metalness: 0.45, roughness: 0.5 }),
   stone: () => std('stoneDeco', { map: T.tile(T.stoneWall('#7a746a'), 0.5, 0.5) }),
   pale: () => std('pale', { color: '#d8d2c4', roughness: 0.6 }),
   wax: () => std('wax', { color: '#e8e0c8', roughness: 0.5 }),
@@ -42,7 +43,7 @@ class Kit {
   add(geo, mat, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0) {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1));
     const g = (geo.index ? geo.toNonIndexed() : geo.clone()).applyMatrix4(m);
-    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k) && !(k === 'color' && mat.vertexColors)) g.deleteAttribute(k); // 頂點顏色：只有「舊牆」用（age.mjs）
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     if (!this.parts.has(mat)) this.parts.set(mat, []);
     this.parts.get(mat).push(g);
@@ -104,6 +105,8 @@ const STYLE = {
   a4_nest: { wall: () => T.stoneWall('#2a1416'), wainscot: 0 },
 };
 
+// 多髒、多舊：越往禁區裡面越嚴重
+const DIRT = { hall: 0.45, banquet: 0.45, starhall: 0.4, dorm_eldrin: 0.3, dorm_grimoire: 0.3, dorm_belmont: 0.3, dorm_ouroboros: 0.5, north_hall: 0.3, corridor: 0, founder: 0.55, north_stairs: 0.85, lib_entry: 0.9, lib_maze: 0.8, lib_reading: 0.75, lib_ante: 0.85, lib_well: 1, a4_pass: 1, a4_gears: 0.9, a4_nest: 1 };
 // 牆面內側的貼面（每個房間自己那一面，避開門）
 function cladding(group, r, st) {
   const inset = 0.17, h = r.h;
@@ -114,8 +117,11 @@ function cladding(group, r, st) {
     { axis: 'z', at: r.x[0], from: r.z[0], to: r.z[1], n: 1 }, { axis: 'z', at: r.x[1], from: r.z[0], to: r.z[1], n: -1 },
   ];
   const kitW = new Kit(), kitL = new Kit();
-  const upMat = std('upper_' + r.id, { map: T.tile(upperTex, 1, 1) }); // 每間的重複次數由 UV 決定（下面直接改 UV）
-  const loMat = MAT.darkWood(); const loPanel = std('wainscot', { map: T.panelling('#3a2616') });
+  const plain = r.id === 'corridor', dirt = plain ? 0 : DIRT[r.id] ?? 0.5; // 異常長廊：牆上不要有污漬（玩家會以為是異常）
+  const upMat = std('upper_' + r.id, { map: T.tile(upperTex, 1, 1), vertexColors: true, ...bump(upperTex, st.wall ? 1.7 : 0.5) }); // 每間的重複次數由 UV 決定（下面直接改 UV）
+  const pan = T.panelling('#3a2616');
+  const loMat = MAT.darkWood(); const loPanel = std('wainscot', { map: pan, vertexColors: true, ...bump(pan, 1.4) });
+  let sd = Math.round(Math.abs(r.x[0] * 5 + r.z[0] * 3));
   for (const s of sides) {
     const gaps = DOORS.filter((d) => d.axis === s.axis && Math.abs((s.axis === 'x' ? d.z : d.x) - s.at) < 0.01).map((d) => { const c = s.axis === 'x' ? d.x : d.z; return [c - d.w / 2 - 0.25, c + d.w / 2 + 0.25]; }).sort((a, b) => a[0] - b[0]);
     let cur = s.from + inset; const spans = [];
@@ -126,11 +132,11 @@ function cladding(group, r, st) {
       const place = (geo, mat, y) => { if (s.axis === 'x') kitW.add(geo, mat, mid, y, off, s.n > 0 ? 0 : Math.PI); else kitW.add(geo, mat, off, y, mid, s.n > 0 ? Math.PI / 2 : -Math.PI / 2); };
       const wsc = st.wainscot;
       // 上半截：一片平面，UV 照實際大小
-      const up = new THREE.PlaneGeometry(len, h - wsc); const uv = up.attributes.uv;
+      const up = agedPlane(len, h - wsc, { dirt, seed: ++sd, edge: { l: a <= s.from + inset, r: b >= s.to - inset, b: !wsc } }); const uv = up.attributes.uv;
       for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * len) / repeatScale, (uv.getY(i) * (h - wsc)) / repeatScale);
       place(up, upMat, wsc + (h - wsc) / 2);
       if (wsc > 0) {
-        const lo = new THREE.PlaneGeometry(len, wsc); const u2 = lo.attributes.uv;
+        const lo = agedPlane(len, wsc, { dirt, seed: sd, edge: { t: false, l: a <= s.from + inset, r: b >= s.to - inset } }); const u2 = lo.attributes.uv;
         for (let i = 0; i < u2.count; i++) u2.setXY(i, (u2.getX(i) * len) / 2, u2.getY(i));
         place(lo, loPanel, wsc / 2);
         // 護牆板上緣的橫條、地上的踢腳板
@@ -139,6 +145,14 @@ function cladding(group, r, st) {
       }
       // 天花板下的線板
       place(new THREE.BoxGeometry(len, 0.18, 0.12), st.wall ? MAT.stone() : loMat, h - 0.09);
+    }
+    // 門的上面（2026-12-28：以前是空的，看起來像牆破了一個黑洞）
+    for (const [g0, g1] of gaps) {
+      const len = g1 - g0, y0 = 2.95; if (len > 5 || h - y0 < 0.3) continue; // 跟長廊一樣寬的開口不補
+      const mid = (g0 + g1) / 2, off = s.at + s.n * inset, up = agedPlane(len, h - y0, { dirt, seed: ++sd, edge: { l: false, r: false, b: false } }), uv = up.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * len) / repeatScale, (uv.getY(i) * (h - y0)) / repeatScale);
+      if (s.axis === 'x') { kitW.add(up, upMat, mid, y0 + (h - y0) / 2, off, s.n > 0 ? 0 : Math.PI); kitW.box(len, 0.18, 0.12, st.wall ? MAT.stone() : loMat, mid, h - 0.09, off); }
+      else { kitW.add(up, upMat, off, y0 + (h - y0) / 2, mid, s.n > 0 ? Math.PI / 2 : -Math.PI / 2); kitW.box(0.12, 0.18, len, st.wall ? MAT.stone() : loMat, off, h - 0.09, mid); }
     }
   }
   kitW.build(group);
@@ -178,8 +192,12 @@ function retexture(group) {
       // 碼頭沒有牆（露天），只留碰撞
       const x = o.position.x, z = o.position.z;
       if (z > 140.5 && z <= 170.5 && x >= -6.5 && x <= 6.5) o.visible = false;
-    } else if (hex === '4a4744' && p?.width) o.material = new THREE.MeshStandardMaterial({ map: T.tile(stoneFloor, p.width / 3, p.height / 3), roughness: 0.9 });
-    else if (hex === '3a2a1c' && p?.width) o.material = new THREE.MeshStandardMaterial({ map: T.tile(woodFloor, p.width / 2, p.height / 2), roughness: 0.75 });
+    } else if ((hex === '4a4744' || hex === '3a2a1c') && p?.width) { // 地板：石板有一點潮濕的反光，四邊暗、中間一塊一塊的污漬
+      const stone = hex === '4a4744', map = stone ? T.tile(stoneFloor, p.width / 3, p.height / 3) : T.tile(woodFloor, p.width / 2, p.height / 2);
+      const rm = ROOMS.find((q) => o.position.x > q.x[0] && o.position.x < q.x[1] && o.position.z > q.z[0] && o.position.z < q.z[1])?.id, open = rm === 'dock' || rm === 'a4_roof';
+      o.geometry = agedPlane(p.width, p.height, { kind: 'floor', dirt: DIRT[rm] ?? 0.4, seed: Math.round(Math.abs(o.position.x * 3 + o.position.z)), edge: open ? { l: false, r: false, t: false, b: false } : {} });
+      o.material = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: stone ? 0.78 : 0.8, ...bump(map, stone ? 1.2 : 0.6) });
+    }
     else if (hex === '211c18' && p?.width) o.material = new THREE.MeshStandardMaterial({ map: T.tile(ceil, p.width / 4, p.height / 4), roughness: 1 });
   });
 }

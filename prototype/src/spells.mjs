@@ -1,10 +1,15 @@
 // 咒語清單＋符文辨識（$1 單筆畫辨識法）＋揮動手機的動作判斷。
 // 電腦（滑鼠畫）、手機直向魔杖模式（手指畫／揮）、掃 QR code 的魔杖手機，三種都共用這一份。
 
+// 2026-12-28 製作人：咒語新增多一點、可以用魔杖控制物品 → 加漂浮、召火、活化、回聲。gesture 有寫的才能揮手機施放
 export const SPELLS = {
-  lumen:  { id: 'lumen',  name: '光照咒', en: 'Lumen',  rune: '○', gesture: '揮一下', hint: '畫一個圓',   color: '#ffd27a' },
-  revela: { id: 'revela', name: '顯影咒', en: 'Revela', rune: '△', gesture: '往前刺', hint: '畫一個三角形', color: '#ff5a5a' },
-  expel:  { id: 'expel',  name: '退散咒', en: 'Expel',  rune: 'ϟ', gesture: '往上舉', hint: '畫一道閃電（Z 字）', color: '#9fd8ff' },
+  lumen:   { id: 'lumen',   name: '光照咒', en: 'Lumen',   rune: '○', gesture: '揮一下', hint: '畫一個圓',         hintEn: 'a circle',                 color: '#ffd27a' },
+  revela:  { id: 'revela',  name: '顯影咒', en: 'Revela',  rune: '△', gesture: '往前刺', hint: '畫一個三角形',     hintEn: 'a triangle',               color: '#ff5a5a' },
+  expel:   { id: 'expel',   name: '退散咒', en: 'Expel',   rune: 'ϟ', gesture: '往上舉', hint: '畫一道閃電（Z 字）', hintEn: 'a lightning bolt (a Z)',   color: '#9fd8ff' },
+  levis:   { id: 'levis',   name: '漂浮咒', en: 'Levis',   rune: '∧', hint: '畫一座山（往上的尖角）', hintEn: 'a peak (point up)',     color: '#b48cff' },
+  candela: { id: 'candela', name: '召火咒', en: 'Candela', rune: '∨', hint: '畫一個 V 字',            hintEn: 'a V (point down)',      color: '#ff9a3c' },
+  anima:   { id: 'anima',   name: '活化咒', en: 'Anima',   rune: '☆', hint: '一筆畫出五角星',         hintEn: 'a five-pointed star, in one stroke', color: '#7dffb0' },
+  echo:    { id: 'echo',    name: '回聲咒', en: 'Echo',    rune: '∞', hint: '畫一個橫躺的 8',         hintEn: 'a figure eight lying down', color: '#8fb0c8' },
 };
 
 // ---------- $1 Unistroke Recognizer（精簡版） ----------
@@ -72,16 +77,37 @@ for (let k = 0; k < 3; k++) {
 const bolt = [[0.5, -1], [-0.5, -0.1], [0.5, 0.1], [-0.5, 1]];
 RAW.push(['expel', poly(bolt)], ['expel', poly(bolt.map(([x, y]) => [-x, y]))]);
 RAW.push(['expel', poly([[-0.6, -1], [0.6, -1], [-0.6, 1], [0.6, 1]])]); // Z 字也算
+// 尖角（∧、∨）：辨識法不分方向，所以共用一個範本，認出來之後再看尖端朝上還是朝下
+for (const s of [1, -1]) for (const d of [1, -1]) RAW.push(['peak', poly([[-0.8 * d, 0.7 * s], [0, -0.7 * s], [0.8 * d, 0.7 * s]], 32)]);
+const star = Array.from({ length: 6 }, (_, i) => { const a = -Math.PI / 2 + (i * 4 * Math.PI) / 5; return [Math.cos(a), Math.sin(a)]; });
+for (let k = 0; k < 5; k++) { const c = Array.from({ length: 6 }, (_, i) => star[(k + i) % 5]); RAW.push(['anima', poly(c)], ['anima', poly([...c].reverse())]); }
+const eight = (start, dir) => Array.from({ length: 65 }, (_, i) => { const a = start + dir * (i / 64) * Math.PI * 2; return { x: Math.cos(a) * 1.4, y: Math.sin(2 * a) * 0.6 }; });
+for (const s of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) RAW.push(['echo', eight(s, 1)], ['echo', eight(s, -1)]);
 const TEMPLATES = RAW.map(([id, pts]) => ({ id, pts: normalize(pts) }));
+// 8 字從中間的交叉點起筆時，起點就在正中央，「轉正」的方向會隨機亂跳：這種筆畫不轉，直接跟沒轉過的範本比
+const UPRIGHT = [Math.PI / 2, -Math.PI / 2].flatMap((s) => [1, -1].map((d) => ({ id: 'echo', pts: scaleTranslate(resample(eight(s, d))) })));
+function startsAtCentre(points) {
+  const r = resample(points), c = centroid(r), xs = r.map((q) => q.x), ys = r.map((q) => q.y);
+  return Math.hypot(c.x - r[0].x, c.y - r[0].y) < 0.2 * Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+}
 
 /** 回傳 { id, score }；畫得太短或太不像就回傳 null */
 export function recognize(points) {
   if (points.length < 8 || pathLen(points) < 60) return null;
+  // 幾乎是一條直線：不算（縮放成正方形之後，直線會被拉成奇怪的形狀）
+  const ys = points.map((q) => q.y), chord = Math.hypot(points.at(-1).x - points[0].x, points.at(-1).y - points[0].y);
+  if (chord > pathLen(resample(points).filter((_, i) => i % 9 === 0)) * 0.93) return null;
   const p = normalize(points);
   let best = null, bestD = Infinity;
   for (const t of TEMPLATES) { const d = distAtBest(p, t.pts); if (d < bestD) { bestD = d; best = t.id; } }
+  if (startsAtCentre(points)) { const q = scaleTranslate(resample(points)); for (const t of UPRIGHT) { const d = distAtBest(q, t.pts); if (d < bestD) { bestD = d; best = t.id; } } }
   const score = 1 - bestD / (0.5 * Math.sqrt(2 * SIZE * SIZE));
-  return score >= 0.78 ? { id: best, score } : null;
+  if (score < 0.78) return null;
+  if (best === 'peak') { // 尖端（中間最高或最低的地方）比兩頭高 → 漂浮；比兩頭低 → 召火
+    const ends = (ys[0] + ys.at(-1)) / 2, up = ends - Math.min(...ys), down = Math.max(...ys) - ends;
+    return { id: up > down ? 'levis' : 'candela', score };
+  }
+  return { id: best, score };
 }
 
 // ---------- 畫符文的畫布 ----------

@@ -3,7 +3,7 @@
 const L = (zh, en) => ({ zh, en });
 
 export const A4_ROOMS = [
-  { id: 'a4_pass', name: L('北翼樓梯旁的通道', 'The Side Passage'), x: [115, 145], z: [7, 8.5], h: 3.2, floor: 'stone', light: '#4a5a4a' },
+  { id: 'a4_pass', name: L('北翼樓梯旁的通道', 'The Side Passage'), x: [115, 145], z: [7, 8.5], h: 3.2, floor: 'stone', light: '#6a7a64' },
   { id: 'a4_gears', name: L('鐘塔底下的機械室', 'The Clockwork Room'), x: [145, 165], z: [-2, 18], h: 12, floor: 'stone', light: '#8a6a4a' },
   { id: 'a4_nest', name: L('蝕巢', 'The Blight Nest'), x: [165, 173], z: [-2, 6], h: 5, floor: 'stone', light: '#3a0a12' },
   { id: 'a4_roof', name: L('屋頂通道', 'The Rooftop Walk'), x: [150, 160], z: [-62, -2], h: 10, floor: 'stone', sky: true, light: '#8aa0d0' },

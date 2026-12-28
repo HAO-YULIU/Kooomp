@@ -115,6 +115,26 @@ test('多人：加入、選角色、準備、開始、同步、聊天、作答',
   a.send({ t: 'mark', kind: 'danger', z: 'library', p: [1, 1] });
   assert.equal((await b.wait((m) => m.t === 'mark')).kind, 'danger');
 
+  // 魔杖（2026-12-28）：同一區的隊友看得到咒語、飄起來的東西；亂寫的不轉、別區的收不到
+  a.send({ t: 'magic', s: 'levis', z: 'library', p: [1, 1.6, 2], d: [0, 0, -1], o: 'x' });
+  await sleep(300);
+  assert.equal(b.count((m) => m.t === 'magic'), 0, '不同區的人不該收到咒語');
+  b.send({ t: 'pos', z: 'library', p: [9, 7], v: [0, 0], y: 0, s: 0 });
+  await a.wait((m) => m.t === 'pos' && m.uid === b.uid && m.z === 'library');
+  a.send({ t: 'magic', s: 'levis', z: 'library', p: [1, 1.6, 2], d: [0, 0, -1], o: 'teapot', junk: 'x'.repeat(50) });
+  const spell = await b.wait((m) => m.t === 'magic');
+  assert.deepEqual(spell, { t: 'magic', uid: a.uid, s: 'levis', z: 'library', p: [1, 1.6, 2], d: [0, 0, -1], o: 'teapot' });
+  assert.equal(a.count((m) => m.t === 'magic'), 0, '自己不用再收到一次');
+  a.send({ t: 'lift', o: 'teapot', z: 'library', p: [1, 2, 3] });
+  assert.deepEqual((await b.wait((m) => m.t === 'lift')).p, [1, 2, 3]);
+  await sleep(1100);
+  a.send({ t: 'magic', s: 'boom', z: 'library', p: [1, 1.6, 2], d: [0, 0, -1] });
+  a.send({ t: 'magic', s: 'echo', z: 'library', p: ['x', 1.6, 2], d: [0, 0, -1] });
+  a.send({ t: 'lift', o: 'teapot', z: 'library', p: [1, 2] });
+  await sleep(300);
+  assert.equal(b.count((m) => m.t === 'magic'), 0); assert.equal(b.count((m) => m.t === 'lift'), 0); // wait() 收過的會拿掉
+  a.send({ t: 'pos', z: 'library', p: [9, 8], v: [0, 1], y: 0, s: 1 });
+
   // 段落：序幕還不能答第一幕的題目；解開 P02 進入第一幕
   assert.equal((await a.request({ t: 'answer', pid: 'P05', value: '9' })).error, 'not_yet');
   assert.equal((await a.request({ t: 'answer', pid: 'P02', value: ['北翼', '綠燈', '十三'] })).solved, true);

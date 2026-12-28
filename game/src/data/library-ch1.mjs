@@ -3,12 +3,12 @@
 const L = (zh, en) => ({ zh, en });
 
 export const LIB_ROOMS = [
-  { id: 'lib_entry', name: L('沉眠圖書館・入口大廳', 'Slumbering Library — Entrance'), x: [100, 115], z: [0, 15], h: 7, floor: 'stone', light: '#7a6a5a' },
+  { id: 'lib_entry', name: L('沉眠圖書館・入口大廳', 'Slumbering Library — Entrance'), x: [100, 115], z: [0, 15], h: 7, floor: 'stone', light: '#a08c74' },
   { id: 'lib_maze', name: L('書架迷宮', 'The Shelf Maze'), x: [100, 130], z: [-30, 0], h: 8, floor: 'wood', light: '#6a5a4a' },
   { id: 'lib_reading', name: L('閱覽室', 'The Reading Room'), x: [120, 132], z: [-50, -30], h: 7, floor: 'wood', light: '#b08a5a' },
   { id: 'lib_ante', name: L('封印室前廳', 'The Seal Antechamber'), x: [121, 131], z: [-60, -50], h: 8, floor: 'stone', light: '#6a7ab0' },
   { id: 'lib_dark', name: L('暗室', 'The Dark Room'), x: [131, 137], z: [-58, -52], h: 4, floor: 'stone', light: '#000000', dark: true },
-  { id: 'lib_well', name: L('井室', 'The Well Chamber'), x: [131, 139], z: [-66, -58], h: 9, floor: 'stone', light: '#4a5a7a' },
+  { id: 'lib_well', name: L('井室', 'The Well Chamber'), x: [131, 139], z: [-66, -58], h: 9, floor: 'stone', light: '#64789e' },
 ];
 
 export const LIB_DOORS = [

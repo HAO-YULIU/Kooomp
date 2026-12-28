@@ -227,6 +227,8 @@ export function createWorld(canvas, lang = 'zh') {
     },
     // 熄燈（P10）：房間的燈和手上的燈一起關掉
     isDark: () => !!dark,
+    // 魔杖（召火咒、光照咒）：手上的燈變亮（k 倍）、變暖（warm 0～1）；熄燈時沒有用
+    setLampBoost(k, warm = 0) { if (dark) return; lamp.intensity = 2.2 * k; lamp.distance = 7 + (k - 1) * 3; lamp.color.setRGB(1, 0.694 - warm * 0.16, 0.352 - warm * 0.17); },
     get lowPower() { return lowPower; },
     setLowPower(on) {
       lowPower = !!on; try { localStorage.setItem('ml_lowpower', on ? '1' : '0'); } catch { /* 無痕 */ }
@@ -288,6 +290,11 @@ export function createWorld(canvas, lang = 'zh') {
       } finally { preparing = false; }
     },
     prewarm() { if (compiling) return compiling.then(() => this.prewarm()); compiling = (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve()).catch(() => {}).finally(() => { compiling = null; }); return compiling; }, // 新出現的東西（守夜人、蝕巢的屍體）先編譯好
+    // 赫爾嘉夫人的提燈是一盞燈：她一出現，全部材質都要照新的燈數重新編譯，第一幕一開始會停一下。序幕時就在背景先編譯好（2026-12-28）
+    async prewarmHelga() {
+      while (compiling) await compiling; if (helga.visible || !renderer.compileAsync) return;
+      helga.visible = true; const p = renderer.compileAsync(scene, camera); helga.visible = false; await p.catch(() => {});
+    },
     brightness: savedBright,
     setBrightness(v) { this.brightness = v; renderer.toneMappingExposure = EXPOSURE * v; try { localStorage.setItem('ml_bright', String(v)); } catch { /* 無痕模式 */ } },
     focus(th) {

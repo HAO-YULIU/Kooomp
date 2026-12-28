@@ -11,6 +11,8 @@ import { ACT4 } from '../data/puzzles/ch1.mjs';
 
 export const CHARS = { yuexi: 'grimoire', vaughn: 'belmont', elora: 'eldrin', cyril: 'ouroboros' };
 const MARKS = ['here', 'danger', 'help'];
+const SPELLS = ['lumen', 'revela', 'expel', 'levis', 'candela', 'anima', 'echo'];
+const nums3 = (a) => (Array.isArray(a) && a.length === 3 && a.every((v) => Number.isFinite(v) && Math.abs(v) < 1000) ? a : null);
 const MAX = { solo: 1, multi: 4 };
 const WRONG_COOLDOWN = 3000; // 答錯後同一題要等多久（毫秒）
 // 第一章的段落（docs/07-system.md 第 5 節）。解開「結尾題」就進到下一段
@@ -231,6 +233,19 @@ export class Room extends DurableObject {
       case 'mark': {
         if (!MARKS.includes(msg.kind) || !this.allow(uid, 'mark', 2)) return;
         this.broadcast({ t: 'mark', uid, kind: msg.kind, z: msg.z, p: msg.p });
+        return;
+      }
+      // 魔杖（2026-12-28）：咒語、飄起來的東西，只轉給同一區的隊友，不存（跟謎題無關）
+      case 'magic': {
+        const p = nums3(msg.p), d = nums3(msg.d);
+        if (!SPELLS.includes(msg.s) || !p || !d || !this.allow(uid, 'magic', 3)) return;
+        this.broadcast({ t: 'magic', uid, s: msg.s, z: me.zone, p, d, ...(msg.o ? { o: String(msg.o).slice(0, 24) } : {}) }, (u) => u !== uid && r.members[u]?.zone === me.zone);
+        return;
+      }
+      case 'lift': {
+        const p = nums3(msg.p), v = nums3(msg.v);
+        if (!msg.o || !p || !this.allow(uid, 'lift', 9)) return;
+        this.broadcast({ t: 'lift', uid, o: String(msg.o).slice(0, 24), z: me.zone, p, ...(v ? { v } : {}) }, (u) => u !== uid && r.members[u]?.zone === me.zone);
         return;
       }
 

@@ -4,6 +4,8 @@ import { createSender, createReceiver } from '../net/sync.mjs';
 import { say, talking, advanceDialog, setPauseHandler, panelOpen, openPanel, closePanel, el, L, LP, setPuzzleLang, setPanelHooks } from '../ui/overlay.mjs';
 import { openPuzzle } from '../ui/puzzles.mjs';
 import { openWand } from '../ui/wand.mjs';
+import { createMagic } from './magic.mjs';
+import { SPELLS } from '../../../prototype/src/spells.mjs';
 import { openTutorial, tutorialSeen } from '../ui/tutorial.mjs';
 import { createDevTools } from '../ui/devtools.mjs';
 import { setStaff, staffCast, setVolume, getVolume, setMusicVolume, getMusicVolume } from '../art/index.mjs';
@@ -24,6 +26,12 @@ import { createScares } from '../world/scares.mjs';
 import { createMirrors } from '../world/mirrors.mjs';
 
 const $ = (id) => document.getElementById(id);
+// 咒語引出來的聲音、文字：浮在畫面上方幾秒（不擋操作）
+let lineTimer;
+function spellLine(text) {
+  let e = document.getElementById('spell-line'); if (!e) { e = el('div', { id: 'spell-line' }); document.body.append(e); }
+  e.textContent = text; e.classList.add('on'); clearTimeout(lineTimer); lineTimer = setTimeout(() => e.classList.remove('on'), 4000 + text.length * 70);
+}
 const HOUR_PID = { P03: 'eldrin', P04: 'grimoire', P05: 'belmont', P06: 'ouroboros' };
 
 export function startPlay({ conn, getState, myUid, toast, dev, devUser }) {
@@ -82,6 +90,8 @@ export function startPlay({ conn, getState, myUid, toast, dev, devUser }) {
   $('btn-familiar').hidden = S().mode !== 'solo';
   const scares = createScares(world.scene, world.world.colliders); // 一次性的驚嚇演出（碼頭、星盤廳、創辦人的房間）
   if (dev) { window.__scares = scares; window.__conn = conn; window.__S = S; } // 本機測試用
+  // 魔杖的咒語、可以移動的東西、彩蛋（跟主線謎題無關）
+  const magic = createMagic({ world, send: (m) => conn.send(m), lang: getLang(), line: spellLine, onSecret: (n, all, fresh) => { if (fresh) { sfx('chime', 4); toast(t('secret_found', { n, all })); } } });
   const mirrors = createMirrors(world.scene); // 交誼廳的古鏡（哈氣浮出反字）
   // 第一章的最後一幕（尾聲講完）：宿舍的燈突然全滅，自己房間的古鏡起霧、從裡面寫出一行字；講完才出現「第一章完」
   let inFinale = false;
@@ -98,13 +108,14 @@ export function startPlay({ conn, getState, myUid, toast, dev, devUser }) {
   const act3 = createAct3({ world, conn, toast, say, S, myChar: () => me()?.char, solvedByMe: (pid, r) => { onSolved(pid, myUid, r.reveal); toast(t('solved', { pid })); }, serverNow: () => Date.now() + clockOffset });
   const act4 = createAct4({ world, conn, toast, say, talking, S, myUid, myChar: () => me()?.char, receiver, serverNow: () => Date.now() + clockOffset, holding: () => holding, dev, playScript: (k) => play(k), finale,
     solvedByMe: (pid, r) => { onSolved(pid, myUid, r.reveal); toast(t('solved', { pid })); } });
-  if (dev) window.__ml = { myUid, receiver, world, conn, sent: 0, notes, heard, act2, act3, act4, get state() { return S(); } };
+  if (dev) window.__ml = { myUid, receiver, world, conn, sent: 0, notes, heard, act2, act3, act4, magic, get state() { return S(); } };
 
   // ---- 段落開始：移到出發點、播劇情 ----
   function enterSegment(seg, first) {
+    magic.reset();
     segment = seg;
     $('btn-remote').hidden = seg !== 'act4';
-    if (seg === 'prologue') world.prologueLights(true);
+    if (seg === 'prologue') { world.prologueLights(true); setTimeout(() => world.prewarmHelga(), 6000); }
     if (seg === 'prologue' && first) {
       const i = Math.max(0, S().members.findIndex((m) => m.uid === myUid));
       world.teleport({ ...SPAWNS.prologue, x: SPAWNS.prologue.x + (i - 1.5) * 1.4 });
@@ -204,12 +215,17 @@ export function startPlay({ conn, getState, myUid, toast, dev, devUser }) {
   function castWand() {
     if (panelOpen() || talking()) return;
     if (segment === 'act4' && act4.canRepel()) { staffCast('#ffd27a'); return act4.repel(); } // 貝爾蒙特：擊退守夜人
+    if (magic.holding) { sfx('whoosh'); return magic.drop(); } // 漂浮咒：再按一次放下
     openWand((spell) => {
-      if (spell !== 'lumen') return;
-      staffCast('#9fc4ff'); // 法杖往前一揮、杖頭發光
-      const tg = world.target((x) => x.id === 'lock_eldrin');
-      if (tg) { revealed.add('lock_eldrin'); toast(t('revealed')); } else toast(t('wand_nothing'));
-    });
+      staffCast(SPELLS[spell].color); // 法杖往前一揮、杖頭發光
+      const r = magic.cast(spell);
+      const tg = spell === 'lumen' && world.target((x) => x.id === 'lock_eldrin');
+      if (tg) { revealed.add('lock_eldrin'); return toast(t('revealed')); }
+      if (r.secret) return;
+      if (r.dark) return toast(t('spell_dark'));
+      if (spell === 'levis' && r.ok) return toast(t(document.body.classList.contains('touch') ? 'levis_hold_touch' : 'levis_hold'));
+      if (spell === 'lumen') toast(t('wand_nothing')); else if (spell === 'candela') toast(t('spell_candela')); else if (!r.ok) toast(t('spell_nothing'));
+    }, { found: magic.found.size, total: magic.total });
   }
 
   // ---- 筆記本 ----
@@ -321,7 +337,7 @@ export function startPlay({ conn, getState, myUid, toast, dev, devUser }) {
     $('btn-inspect').classList.toggle('ready', !!tg);
     // 同步、畫面
     sender.update({ ...mine, h: hideState }, now);
-    mirrors.update(dt);
+    mirrors.update(dt); magic.frame(dt, mine.z, now);
     scares.update(dt, { segment, zone: mine.z, cam: world.camera, dark: world.isDark(), busy: talking() || panelOpen() });
     world.haunting = !!segment && segment !== 'act4' && segment !== 'epilogue' && segment !== 'prologue'; world.busy = panelOpen() || talking();
     world.frame(dt, receiver.update(dt, now), mine.z);
@@ -333,6 +349,7 @@ export function startPlay({ conn, getState, myUid, toast, dev, devUser }) {
     world, sender, receiver, onState, onSolved,
     onCorridor: (msg) => act2.onCorridor(msg),
     onVote: (msg) => act2.onVote(msg),
+    onMagic: (msg) => magic.onMessage(msg),
     onAct4: (msg) => act4.onMessage(msg),
     zoneName: (z) => L(ROOMS.find((r) => r.id === z)?.name) || z,
     setNotes(n) { Object.assign(notes, n); },

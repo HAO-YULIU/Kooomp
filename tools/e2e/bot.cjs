@@ -126,11 +126,12 @@ class Player {
   // 走到某個地方（goal：{x,z,tol} 或 {rect,reach}）
   async walk(goal, { maxMs = 240000, run = false, label = '', quiet = false } = {}) {
     await this.page.evaluate(() => { window.__botComp = true; });
-    const until = Date.now() + maxMs; let stuck = 0, lastPos = null;
+    const until = Date.now() + maxMs; let stuck = 0, lastPos = null, waited = false;
     while (Date.now() < until) {
       await this.clearTalk();
       if ((await this.st()).panel && !(await this.page.isVisible('#a4bound'))) await this.closePanel();
       const p = await this.page.evaluate((g) => window.__bot.plan(g), goal);
+      if (p.error === 'no_path' && !quiet && await this.page.evaluate(() => !window.__ml.state.solved.includes('P13') && /^lib_(entry|maze)$/.test(window.__w.zone()))) { if (!waited) this.log(`書架擋住了，等它移動（${label}）`); waited = true; await sleep(2000); continue; } // 書架迷宮會定時移動
       if (p.error) { this.log('找不到路', label, JSON.stringify(goal).slice(0, 120), p.error); await this.hold(400); stuck++; if (stuck > 6) return false; continue; }
       if (!p.path.length || (p.path.length === 1 && Math.hypot(p.path[0][0] - p.x, p.path[0][1] - p.z) < 0.15)) return true;
       // 到了沒
