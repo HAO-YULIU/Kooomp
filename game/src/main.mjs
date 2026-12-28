@@ -199,13 +199,14 @@ let preview = null, peek = null, autoSorted = false, sortingOpen = false;
 async function stage(c) { // 展示台換角色
   if (!c) return;
   const info = CHARS[c], H = HOUSES[info.house], L = getLang();
-  $('stage-name').textContent = info[L]; $('stage-house').textContent = `${H.sigil} ${H[L]}・${H.motto[L]}`;
+  $('stage-name').textContent = info[L]; $('stage-house').replaceChildren(crestIcon(info.house), `${H[L]}・${H.motto[L]}`);
   $('stage-blurb').textContent = info.blurb[L]; $('stage-power').textContent = H.power[L];
   $('s-wait').style.setProperty('--hc', H.color);
   if (!preview) { const { createPreview } = await import('./art/preview.mjs'); preview ??= createPreview($('char-stage')); }
   preview.show(c, H.color);
 }
 function closeStage() { preview?.dispose(); preview = null; peek = null; autoSorted = false; }
+function crestIcon(house) { const i = new Image(); i.alt = ''; i.className = 'crest-icon'; i.src = `img/crest/${house}-s.webp`; return i; } // 學院名字前面的小徽章
 function sortNow() {
   sortingOpen = true;
   openSorting(async (h) => {
@@ -257,7 +258,7 @@ function renderWait() {
     b.disabled = !!takenBy || !!mine?.ready;
     b.innerHTML = `<img alt="" src="img/chars/${c}.webp"><b></b><small></small>`;
     b.children[1].textContent = info[L];
-    b.children[2].textContent = takenBy ? `${t('taken')}${paren(takenBy.name)}` : `${HOUSES[info.house].sigil} ${HOUSES[info.house][L]}`;
+    b.children[2].replaceChildren(...(takenBy ? [`${t('taken')}${paren(takenBy.name)}`] : [crestIcon(info.house), HOUSES[info.house][L]]));
     b.onpointerenter = () => { peek = c; stage(c); };
     b.onpointerleave = () => { peek = null; stage(mine?.char || mine?.sorted || 'elora'); };
     b.onclick = async () => {

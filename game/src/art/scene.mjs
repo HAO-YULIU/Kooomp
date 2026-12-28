@@ -208,6 +208,12 @@ function barrel(k, group, x, z, y = 0) { if (!placeProp(group, 'barrel', x, y, z
 function telescope(k, group, x, z, ry) { if (!placeProp(group, 'telescope', x, 0, z, ry + Math.PI / 2, [1.3, 1.5, 0.6])) P.telescope(k, x, z, ry); }
 // 木箱：有製作人給的模型就用模型（open＝打開的那個）
 function crate(k, group, x, z, s = 0.6, y = 0, ry = 0, open = false) { if (!placeProp(group, open ? 'crate_open' : 'crate', x, y, z, ry, [s, s, s])) P.crate(k, x, z, s, y, ry); }
+// 學院徽章：掛在旗子上半部的金屬圓牌（圖跟分院儀式同一套；同一個學院共用一張貼圖）
+const crestMat = {};
+function crestPlate(group, h, x, y, z, ry, size) {
+  const m = (crestMat[h] ??= (() => { const map = new THREE.TextureLoader().load(`img/crest/${h}-m.webp`); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; return new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, roughness: 0.55, metalness: 0.15, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.12 }); })());
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(size, size), m); o.position.set(x + Math.sin(ry) * 0.035, y, z + Math.cos(ry) * 0.035); o.rotation.y = ry; o.name = `crest_${h}`; group.add(o);
+}
 function banner(kit, color, x, y, z, ry, w = 1.2, h = 3) {
   kit.box(w, h, 0.03, MAT.cloth(color), x, y, z, ry);
   kit.box(w + 0.2, 0.06, 0.06, MAT.brass(), x, y + h / 2 + 0.03, z, ry);
@@ -299,7 +305,7 @@ const ROOM_DECOR = {
     placeProp(group, 'banners', 0, 0, 110.6, 0, [4.6, 3.2, 0.5]); // 製作人給的四面旗（大廳盡頭，有模型才有）
     // 四個學院的旗子
     const hs = ['eldrin', 'grimoire', 'belmont', 'ouroboros'];
-    hs.forEach((h, i) => banner(k, HOUSE[h].banner, i < 2 ? -9.75 : 9.75, 8, 116 + (i % 2) * 14, i < 2 ? Math.PI / 2 : -Math.PI / 2, 1.6, 5));
+    hs.forEach((h, i) => { const at = [i < 2 ? -9.75 : 9.75, 116 + (i % 2) * 14, i < 2 ? Math.PI / 2 : -Math.PI / 2]; banner(k, HOUSE[h].banner, at[0], 8, at[1], at[2], 1.6, 5); crestPlate(group, h, at[0], 8.7, at[1], at[2], 1.5); });
     // 吊燈（一圈蠟燭）
     const ch = placeProp(group, 'chandelier', cx, 7.2, 126, 0, [4.6, 7.8, 4.6]);
     if (ch) candles(group, chandelierFlames(cx, 7.2, 126, ch), { h: 0.02, r: 0.03 });
@@ -318,7 +324,7 @@ const ROOM_DECOR = {
     // 西牆高高的窗戶
     for (let z = 106; z <= 144; z += 6) { k.box(0.06, 5, 1.8, MAT.glass(), r.x[0] + 0.2, 6.5, z); k.box(0.12, 5.2, 0.1, MAT.iron(), r.x[0] + 0.24, 6.5, z); k.box(0.12, 0.1, 2, MAT.iron(), r.x[0] + 0.24, 6.5, z); }
     // 北牆：四個學院的旗子，對著四張長桌
-    ['eldrin', 'grimoire', 'belmont', 'ouroboros'].forEach((h, i) => banner(k, HOUSE[h].banner, -30 + i * 5.5, 8, r.z[0] + 0.25, 0, 2, 5.5));
+    ['eldrin', 'grimoire', 'belmont', 'ouroboros'].forEach((h, i) => { banner(k, HOUSE[h].banner, -30 + i * 5.5, 8, r.z[0] + 0.25, 0, 2, 5.5); crestPlate(group, h, -30 + i * 5.5, 8.8, r.z[0] + 0.25, 0, 1.9); });
     // 教師席的高台
     k.box(14, 0.4, 5, MAT.wood(), -22, 0.2, 105.5);
     if (placeProp(group, 'table', -22, 0.4, 105.8, 0, [11, 0.8, 1.2])) for (let i = 0; i < 7; i++) placeProp(group, 'chair', -27.4 + i * 1.8, 0.4, 104.6, 0, [0.6, 1.5, 0.6]); // 教師席（有模型才有）
@@ -371,7 +377,7 @@ for (const h of ['eldrin', 'grimoire', 'belmont', 'ouroboros']) {
     for (const dx of [-3.4, 3.4]) if (Math.abs(dx) + 1 < (r.x[1] - r.x[0]) / 2) { const bz = north ? r.z[0] + 0.4 : r.z[1] - 0.4; if (!placeProp(group, 'bookshelf', cx + dx, 0, bz, fry, [1.7, Math.min(2.6, r.h - 0.6), 0.5])) bookshelf(k, cx + dx, bz, fry, 1.6, Math.min(2.4, r.h - 0.8)); }
     placeProp(group, 'sofa', cx, 0, fz + toward * 3.75, fry + Math.PI, [2.1, 1.0, 1.0]); // 沙發：在小圓桌後面、面向火爐（有模型才有）
     // 學院旗：火爐上方
-    banner(k, HOUSE[h].banner, cx, Math.min(r.h - 1.4, 3.9), north ? r.z[0] + 0.2 : r.z[1] - 0.2, fry, 1.2, 1.6);
+    banner(k, HOUSE[h].banner, cx, Math.min(r.h - 1.4, 3.9), north ? r.z[0] + 0.2 : r.z[1] - 0.2, fry, 1.2, 1.6); crestPlate(group, h, cx, Math.min(r.h - 1.4, 3.9), north ? r.z[0] + 0.2 : r.z[1] - 0.2, fry, 1.05);
     k.build(group);
     rugAt(group, h, cx, fz + toward * 2.4, 3.6, 2.6);
     candles(group, [[cx - 0.8, 1.52, fz + toward * 0.1], [cx + 0.8, 1.52, fz + toward * 0.1]]);

@@ -78,6 +78,7 @@ export const CREDITS = {
     ['Sea of Thieves - Music Box', 'artikora', 'https://sketchfab.com/3d-models/sea-of-thieves-music-box-70de9ea240e84ad99c4f721c3cce251a'],
     ['Creepy Doll Head', 'MacDesigns', 'https://sketchfab.com/3d-models/creepy-doll-head-05466f98b03e4a6bb35ee0d89d02ed18'],
     ['Spider', 'iamlookingforthebathroom', 'https://sketchfab.com/3d-models/spider-7dd188c614044bcab9a64c25a0f186b3'],
+    ['Ornate Mirror 01, Namaqualand Cliff 01/02, Coast Rocks 01, Gothic Statue, Chandelier 02, Wooden Lantern 01（開場與分院儀式的圖）', 'Poly Haven', 'https://polyhaven.com', 'CC0'],
   ],
   sounds: 'Pixabay：tanweraman、freesound_community、pantoman、wakanatsukiko、magiaz、dragon-studio、strachszydlo、audiopapkin、liecio、yodguard、universfield、u_5hx6qi66bg、the217amlibrary、cyberwave-orchestra',
 };
