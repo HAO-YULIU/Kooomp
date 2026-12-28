@@ -9,7 +9,7 @@ import { caption } from '../ui/captions.mjs';
 const START = { x: 0, z: -21.6, yaw: 0 }; // 每一趟的起點（長廊南端，面向北）
 const DEEP_Z = -30; // 走過這裡才算「走進長廊」，之後退回北翼走廊＝回頭
 
-export function createAct2({ world, conn, toast, play, S, house, solo, lang }) {
+export function createAct2({ world, conn, toast, play, S, house, solo, lang, solvedByMe = () => {} }) {
   const gallery = createGallery(world.scene, world.world.colliders, { house, solo, lang });
   const northHall = createNorthHall(world.scene); // P30：閃電中的她
   if (new URLSearchParams(location.search).has('dev')) window.__nh = northHall;
@@ -40,7 +40,7 @@ export function createAct2({ world, conn, toast, play, S, house, solo, lang }) {
   const voteText = (v) => t('corridor_vote', { f: v.forward, b: v.back, need: v.need });
   function apply(rep, solved, mine) {
     if (rep.right) chime(true); else chime(false);
-    if (solved) { openEnd(); toast(t('corridor_done')); return; }
+    if (solved) { openEnd(); if (mine) solvedByMe('P09'); toast(t('corridor_done')); return; } // 自己解開的：伺服器只通知隊友，自己要記下來（2026-12-28：以前漏了，過關後的劇情、紀錄沒更新）
     toast(rep.right ? t('corridor_right', { n: rep.streak, total: 8 }) : t('corridor_wrong'));
     if (mine || world.zone() === 'corridor') world.teleport(START);
     show(rep.next, rep.loop);

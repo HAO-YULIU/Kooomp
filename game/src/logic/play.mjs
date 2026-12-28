@@ -78,7 +78,7 @@ export function startPlay({ conn, getState, myUid, toast, dev, devUser }) {
     if (!focused || !(e.target.closest('button, input, select, canvas, .rune'))) return;
     const now = performance.now(); if (now - lastFx < 250) return; lastFx = now; panelFx('input');
   });
-  const act2 = createAct2({ world, conn, toast, play, S, house: myHouse(), solo: S().mode === 'solo', lang: getLang() });
+  const act2 = createAct2({ world, conn, toast, play, S, house: myHouse(), solo: S().mode === 'solo', lang: getLang(), solvedByMe: (pid) => onSolved(pid, myUid) });
   $('btn-familiar').hidden = S().mode !== 'solo';
   const scares = createScares(world.scene, world.world.colliders); // 一次性的驚嚇演出（碼頭、星盤廳、創辦人的房間）
   if (dev) { window.__scares = scares; window.__conn = conn; window.__S = S; } // 本機測試用
