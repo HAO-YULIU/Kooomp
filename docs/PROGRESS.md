@@ -6,6 +6,8 @@
 ## 進行中
 開始做一件事前在這裡登記；做完就移除。格式：`- 分支名稱：在做什麼（會動到的檔案或資料夾）`
 
+- `claude/modest-cori-cm7t1a`（2026-12-28，製作人交代）：①用機器人模擬真人 1、2、3、4 人各玩一次成功、一次失敗；②修第四幕追逐卡頓；③加強美術（先給製作人看截圖再上線）。會動 `game/src/logic/act4.mjs`、`game/src/logic/warden-ai.mjs`、`game/src/world/`、`game/src/art/`、`tools/e2e/`、`tools/test/`。
+
 
 
 
