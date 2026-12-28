@@ -9,8 +9,8 @@ import { sfx, setAmbience, setMusic, buzz } from '../art/sfx.mjs';
 const KEY = 'ml_intro';
 export const introSeen = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return true; } };
 const seen = () => { try { localStorage.setItem(KEY, '1'); } catch { /* 無痕 */ } };
-const SEAL = [0.501, 0.551], WIDE_GLASS = [0.4518, 0.401, 0.5479, 0.6757], FACE = [0.508, 0.432]; // 圖上的位置：封蠟、大廳遠景的鏡面、守夜人的臉
-const NAMES = ['letter', 'lake', 'tower', 'wide', 'north'];
+const SEAL = [0.501, 0.551], WIDE_GLASS = [0.4518, 0.401, 0.5479, 0.6757], FACE = [0.505, 0.4]; // 圖上的位置：封蠟、大廳遠景的鏡面、守夜人的臉（近景那張）
+const NAMES = ['letter', 'lake', 'tower', 'wide', 'north', 'face'];
 export const preloadIntro = () => Promise.all(NAMES.map(loadPlate));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -42,7 +42,7 @@ export async function playIntro() {
     await Promise.race([new Promise((r) => { seal.onclick = r; }), ended]); if (done) return;
     seal.hidden = true; cancelAnimationFrame(raf); setMusic(null); sfx('wood'); sfx('paper'); buzz(40); plate.to({ x: SEAL[0], y: SEAL[1], zoom: 3.2, fire: 1.5 }, 1.1); setTimeout(() => !done && sfx('paper'), 350); await nap(0.45);
     // 二、黑湖的渡船
-    await cut('lake', { x: 0.38, y: 0.78, zoom: 1.95, water: 1, fog: 0.6, fogC: '#6a7c98', par: 0.012, amb: 1.25, fire: 1 }); if (done) return; setAmbience('lake'); setTimeout(() => !done && sfx('bell'), 2500);
+    await cut('lake', { x: 0.38, y: 0.78, zoom: 1.95, water: 1, fog: 0.32, fogC: '#6a7c98', par: 0.012, amb: 1.25, fire: 1 }); if (done) return; setAmbience('lake'); setTimeout(() => !done && sfx('bell'), 2500);
     plate.to({ x: 0.5, y: 0.5, zoom: 1.0 }, 11); await line('lake', 0, 1.2); await line('lake', 1, 2.2); await line('lake', 2, 3.0); if (done) return;
     // 三、鐘塔
     await cut('tower', { x: 0.5, y: 0.74, zoom: 1.5, fog: 0.6, fogC: '#55647e', amb: 1.2, par: 0.016 }); if (done) return; setAmbience('roof'); plate.to({ y: 0.32, zoom: 1.28 }, 8.5);
@@ -54,8 +54,8 @@ export async function playIntro() {
     // 五、熄燈後的北翼：綠燈靠近，然後熄掉
     sfx('slam'); await cut('north', { x: 0.5, y: 0.5, zoom: 1.0, fog: 0.5, fogC: '#1f3a2c', par: 0.018, fire: 0.75, amb: 0.9, vein: 0.25 }, { eat: 0.35 }); if (done) return; setAmbience('hush'); sfx('whisper'); plate.to({ zoom: 1.42, vein: 0.75 }, 9.5);
     await line('north', 0, 2.4); sfx('heartbeat'); await line('north', 1, 2.0, 'eaten'); if (done) return;
-    sfx('bell'); plate.to({ fire: 0, amb: 0 }, 0.12); cap.className = 'intro-cap'; await nap(1.5); if (done) return;
-    if (!plate.quiet) { sfx('stinger'); buzz(180); Object.assign(plate.p, { x: FACE[0], y: FACE[1], zoom: 3.4, fire: 2.2, amb: 0.3, vein: 1.1 }); plate.to({ zoom: 3.9 }, 0.6); await nap(0.55); } if (done) return;
+    sfx('bell'); plate.to({ fire: 0, amb: 0 }, 0.12); cap.className = 'intro-cap'; const near = plate.quiet ? null : loadPlate('face').catch(() => null); await nap(1.5); if (done) return; // 暗下來的時候先把近景準備好
+    if (near && await Promise.race([near, wait(1)]) ) { await plate.use('face'); if (done) return; sfx('stinger'); buzz(180); Object.assign(plate.p, { x: FACE[0], y: FACE[1], zoom: 1.05, fire: 1.7, amb: 0.5, fog: 0, vein: 0.5, par: 0.02 }); plate.to({ zoom: 1.75 }, 0.5); await nap(0.62); } if (done) return; // 沒下載完就直接到片名，不要卡住
     // 六、片名
     plate.to({ fire: 0, amb: 0, expo: 0 }, 0); plate.p.vein = 0.6; plate.to({ vein: 1.0 }, 5); setAmbience(null); setMusic('menu');
     title.append(el('div', { class: 'crest-row' }, ...['eldrin', 'grimoire', 'belmont', 'ouroboros'].map((h) => el('img', { src: `img/crest/${h}-s.webp`, alt: '' }))), el('h1', { class: 'logo', text: t('title') }), el('p', { text: INTRO.title[0][L] })); root.classList.add('named');
