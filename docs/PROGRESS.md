@@ -6,12 +6,6 @@
 ## 進行中
 開始做一件事前在這裡登記；做完就移除。格式：`- 分支名稱：在做什麼（會動到的檔案或資料夾）`
 
-- `claude/modest-cori-cm7t1a`（2026-12-28，製作人交代）：①分學院儀式重做成整個畫面的儀式；②開場動畫。③四學院新徽章。**做好了，在這個分支，等製作人看過說可以才進 main、上線。**
-  - 分院：`game/src/ui/sorting.mjs`（畫面）、`game/src/logic/sorting.mjs`（算分）、台詞在 `story-ch1.mjs` 的 `SORTING_REPLY`／`SORTING_VERDICT`。開場：`game/src/ui/intro.mjs`、字幕 `game/src/data/intro.mjs`。兩個都用 `game/src/ui/plate.mjs` 把事先算好的圖（環境光、火光、遠近三張）疊成會動的畫面；圖在 `game/img/scene/`、徽章在 `game/img/crest/`（大 `名.webp`、旗子用 `-m`、小的 `-s`）。
-  - 網址加 `nointro` 不播開場（測試用）。自動測試做分院一律用 `tools/e2e/rite.cjs`；單元測試 `tools/test/sorting.test.mjs`。
-  - 遊戲場景：大廳、宴會廳的學院旗換成織錦旗加新徽章，宿舍壁爐上方也有（`scene.mjs` 的 `houseFlag`、`crestPlate`）。順便修掉：遠景的塔從分院大廳的地板穿出來（線上版也有）。
-  - 布置房間時出錯會記在 `globalThis.__artErrors`（以前會默默少掉一整間的擺設），`tools/e2e/magic.cjs` 會檢查。
-  - 開場最後守夜人貼臉用專門的近景 `scene/face-*`；裝置設定「減少動態」的人不會看到這一下。
 
 - `claude/sweet-goldberg-nklgb6`（帳號二）：**帳號一額度用完，帳號二暫時接手全部工作**（2026-10-22 製作人）。已把法杖接進遊戲（`play.mjs`：依角色換法杖、施咒時發光）。本機用 `.dev.vars`（`DEV_AUTH=1`，不 commit）跑 `wrangler dev`，`?dev=名字` 單人實測過序幕～第四幕畫面正常；`npm test` 28 項全過。
 
@@ -40,6 +34,13 @@
 - 發佈只放 `dist/`（`wrangler.jsonc` 的 assets 只指向 `dist/`），`docs/`、`data/` 的答案不會上網站；build 也會檢查。
 
 ## 紀錄
+
+- `claude/modest-cori-cm7t1a`（2026-12-28，製作人交代）：①分學院儀式重做成整個畫面的儀式；②開場動畫。③四學院新徽章。**製作人 12/28 看過試看版、說可以，已進 main、上線。**
+  - 分院：`game/src/ui/sorting.mjs`（畫面）、`game/src/logic/sorting.mjs`（算分）、台詞在 `story-ch1.mjs` 的 `SORTING_REPLY`／`SORTING_VERDICT`。開場：`game/src/ui/intro.mjs`、字幕 `game/src/data/intro.mjs`。兩個都用 `game/src/ui/plate.mjs` 把事先算好的圖（環境光、火光、遠近三張）疊成會動的畫面；圖在 `game/img/scene/`、徽章在 `game/img/crest/`（大 `名.webp`、旗子用 `-m`、小的 `-s`）。
+  - 網址加 `nointro` 不播開場（測試用）。自動測試做分院一律用 `tools/e2e/rite.cjs`；單元測試 `tools/test/sorting.test.mjs`。
+  - 遊戲場景：大廳、宴會廳的學院旗換成織錦旗加新徽章，宿舍壁爐上方也有（`scene.mjs` 的 `houseFlag`、`crestPlate`）。順便修掉：遠景的塔從分院大廳的地板穿出來（線上版也有）。
+  - 布置房間時出錯會記在 `globalThis.__artErrors`（以前會默默少掉一整間的擺設），`tools/e2e/magic.cjs` 會檢查。
+  - 開場最後守夜人貼臉用專門的近景 `scene/face-*`；裝置設定「減少動態」的人不會看到這一下。
 
 - `claude/modest-cori-cm7t1a`（2026-12-28，製作人交代；**製作人 12/28 說可以上線，已進 main**）：①機器人模擬真人 1～4 人各玩一次成功、一次失敗；②修第四幕追逐卡頓（已完成）；③加強美術和恐怖美術（`game/src/art/age.mjs` 舊化與凹凸、`dread.mjs` 黑根、吊繭、血字、會閉上的眼睛、霧）；④魔杖咒語 3 種加到 7 種、25 件可以用魔杖搬的東西、18 個彩蛋（資料 `game/src/data/magic.mjs`，玩法 `game/src/logic/magic.mjs`）；⑤修第二幕長廊走完 8 趟門不開。會動 `game/src/`、`server/room.mjs`（咒語轉發給隊友）、`prototype/src/spells.mjs`、`tools/`。
   - **結果（2026-12-28）**：成功場 1、2、3、4 人都從開房玩到「第一章完」；失敗場 1～4 人都通過（失敗場從第四幕開始；3 人「時間到」是把倒數快轉）。3 人成功場第一次因為模擬玩家不會自救而停住，教會它解自救題後重跑過關（S2、S3 有實際測到，S1、S4 沒輪到）。單元測試 67／67。
