@@ -243,7 +243,7 @@ const ROOM_DECOR = {
   dock(r, group) {
     const k = new Kit();
     // 月光：很淡的藍光從高處照碼頭和城堡正面（不投影），一開場看得出身在哪裡
-    const moonFill = new THREE.PointLight('#8aa0d8', 70, 50, 1.0); moonFill.position.set(-8, 14, 152); group.add(moonFill);
+    const moonFill = new THREE.PointLight('#8aa0d8', 70, 50, 1.0); moonFill.position.set(-8, 14, 152); moonFill.userData.prologue = true; group.add(moonFill);
     // 碼頭四周的黑湖
     const lake = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), MAT.water()); lake.rotation.x = -Math.PI / 2; lake.position.set(0, -0.6, 150); group.add(lake);
     // 木樁、欄杆、燈籠
@@ -257,7 +257,7 @@ const ROOM_DECOR = {
     for (const x of [-3.2, 3.2]) { k.box(0.8, 11, 0.9, MAT.stone(), x, 5.5, 140.6); k.box(0.14, 0.5, 0.14, MAT.iron(), x, 2.4, 141.2); k.box(0.16, 0.3, 0.16, MAT.flame(), x, 2.8, 141.2); }
     k.box(5.6, 0.7, 0.9, MAT.stone(), 0, 3.0, 140.6);
     k.build(group);
-    const gate = new THREE.PointLight('#ff9a50', 14, 16, 1.4); gate.position.set(0, 2.6, 142); group.add(gate); // 城門的火光：讓玩家一眼看到要往哪走（不投影）
+    const gate = new THREE.PointLight('#ff9a50', 14, 16, 1.4); gate.position.set(0, 2.6, 142); gate.userData.prologue = true; group.add(gate); // 城門的火光：讓玩家一眼看到要往哪走（不投影）
     // 遠方的城堡：大廳後面往北一片黑色的塔，最高的是鐘塔；窗戶有一點光
     const far = new Kit(), dark = std('castle', { color: '#0d0e14', roughness: 1 }), win = glow('farWin', '#ffcf8a', 0.7);
     const towers = [[-18, 105, 6, 34], [18, 108, 7, 30], [-30, 120, 5, 24], [30, 118, 5, 26], [0, 92, 5, 52], [-9, 98, 9, 26], [10, 96, 9, 28]];
@@ -660,7 +660,7 @@ const THING = {
     k.cyl(0.03, 0.03, 1.4, MAT.iron(), t.x, 1.2, lz, 6);
     k.box(0.2, 0.26, 0.2, MAT.iron(), t.x, 1.95, lz); k.box(0.13, 0.18, 0.13, MAT.flame(), t.x, 1.95, lz);
     k.build(group); hideBox(mesh);
-    const lantern = new THREE.PointLight('#ffb060', 8, 12, 1.5); lantern.position.set(t.x, 1.95, lz); group.add(lantern); // 不投影
+    const lantern = new THREE.PointLight('#ffb060', 8, 12, 1.5); lantern.position.set(t.x, 1.95, lz); lantern.userData.prologue = true; group.add(lantern); // 不投影
   },
   mirror(t, mesh, group) {
     const k = new Kit(), [w, h, d] = t.size;

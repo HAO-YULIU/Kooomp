@@ -4,6 +4,7 @@ import { createWarden } from '../world/warden.mjs';
 import { createAct4Scene } from '../world/act4scene.mjs';
 import { createScarecrow } from '../world/scarecrow.mjs';
 import { createWardenAI } from './warden-ai.mjs';
+import { createNpcTrack } from './npc-track.mjs';
 import { A4_SPAWN, CHECKPOINTS, NEST_SPOT, NEST_EXIT, WARDEN, WARDEN_POINTS, WARDEN_START, ROOF_AT, roofCell } from '../data/act4-ch1.mjs';
 import { ROOMS, DOORS, SPAWNS } from '../data/world-ch1.mjs';
 import { SCRIPT } from '../data/story-ch1.mjs';
@@ -37,7 +38,7 @@ export function createAct4({ world, conn, toast, say, talking, S, myUid, myChar,
   let shown = { x: WARDEN_START.x, z: WARDEN_START.z, yaw: 0, mode: 'idle', zone: WARDEN_START.zone }, target = { ...shown };
   let active = false, introDone = false, startAt = 0, npcAt = 0, runFor = 0, tiredUntil = 0, humAt = 0;
   let faceYaw = 0, lastMode = null;
-  const snaps = []; // 多人：sim 傳來的守夜人位置（時間、位置）；畫面顯示 0.15 秒前的位置，在兩筆之間平滑地走（不會一頓一頓）
+  const track = createNpcTrack(); // 多人：sim 傳來的守夜人位置，照送出的節奏平滑播放（網路不穩也不會倒退）
   let grabbed = null, roofAt = null, roofDirty = false, boundOpen = false, ending = null; // ending：'climax'（屋頂）→ 'epilogue'（宿舍）→ 結束畫面
   const isSim = () => S().sim === myUid;
   const captured = () => !!S().nest?.[myUid];
@@ -57,6 +58,7 @@ export function createAct4({ world, conn, toast, say, talking, S, myUid, myChar,
     el('button', { text: t('a4_retry'), onclick: () => conn.request({ t: 'retry' }) }));
   const warn = el('div', { id: 'a4warn', hidden: true, text: t('a4_danger') }); // 視窗上面的警告（提示框在視窗底下會被蓋住）
   document.body.append(fight, bound, lost, warn);
+  const curtain = el('div', { id: 'a4curtain' }); document.body.append(curtain); // 第四幕開場的黑幕
   // 被抓到：血噴在畫面上，慢慢淡掉（2026-11-04 加重血腥）
   const splash = el('div', { id: 'a4blood' }); document.body.append(splash);
   const bloodSplash = () => { splash.style.transition = 'none'; splash.style.opacity = '1'; splash.classList.toggle('flip'); void splash.offsetWidth; splash.style.transition = 'opacity 4s ease-in 2s'; splash.style.opacity = '0'; };
@@ -108,9 +110,13 @@ export function createAct4({ world, conn, toast, say, talking, S, myUid, myChar,
     lost.hidden = true; bound.hidden = true; fight.hidden = true;
     world.teleport(A4_SPAWN);
     // 追逐開始前先把新東西準備好（2026-11-14 製作人：第四幕還是卡卡的）：守夜人先放進場景、蝕巢的屍體先載入，材質趁開場劇情時編譯
+    world.prologueLights(false); // 碼頭的三盞燈在這裡照不到，但每個畫面點都還在算它們
     warden.set({ ...shown, visible: true }); warden.frame(0, 'idle');
-    Promise.resolve(scenery.wake?.()).then(() => world.prewarm?.()); setTimeout(() => world.prewarm?.(), 2000);
-    snaps.length = 0;
+    // 2026-12-28（追逐還是卡）：第一次跑進新房間時，那個房間的貼圖、模型才送進顯示卡，那一格會停一下。改成鐘聲響、畫面全黑的時候全部先送好，再慢慢亮起來
+    curtain.classList.add('on');
+    const lift = () => curtain.classList.remove('on'), late = setTimeout(lift, 9000); // 太慢也要亮起來
+    Promise.race([Promise.resolve(scenery.wake?.()), new Promise((r) => setTimeout(r, 4000))]).then(() => world.prepare(['lib_entry', 'lib_maze', 'lib_reading', 'lib_ante', 'a4_pass', 'a4_gears', 'a4_nest', 'a4_roof'])).catch(() => {}).then(() => { clearTimeout(late); lift(); });
+    track.reset();
     if (retry) { say(SCRIPT['act4:retry']); return; }
     // 十二響，然後第十三響；守夜人哼著童謠從樓梯下來
     for (let i = 0; i < 13; i++) setTimeout(() => chime(false), i * 380);
@@ -125,6 +131,7 @@ export function createAct4({ world, conn, toast, say, talking, S, myUid, myChar,
     frame(dt, mine, segment) {
       if (segment !== 'act4') {
         if (active) { active = false; hud.hidden = true; wstate.hidden = true; setVeil(null, 0); document.body.classList.remove('a4danger'); warn.hidden = true; world.tired = false; setMusic(null); setLoop('hide_breath', 0); }
+        if (ending === 'climax') warden.frame(dt, 'stun'); // 屋頂盡頭：站著喘，不要像雕像
         if (ending === 'climax' && !talking()) { // 守夜人墜下屋頂之後：回到宿舍，播尾聲
           ending = 'epilogue'; warden.set({ visible: false }); world.setDark(false);
           world.teleport(SPAWNS.act1?.[CHARS[myChar()]?.house] ?? A4_SPAWN); playScript('segment:epilogue');
@@ -177,15 +184,8 @@ export function createAct4({ world, conn, toast, say, talking, S, myUid, myChar,
         }
         const w = ai.state; target = { x: w.x, z: w.z, yaw: w.yaw, mode: w.mode, zone: w.zone };
         shown = target;
-        if (S().mode === 'multi' && performance.now() - npcAt > 120) { npcAt = performance.now(); conn.send({ t: 'npc', z: w.zone, w: [+w.x.toFixed(2), +w.z.toFixed(2), +w.yaw.toFixed(2)], m: w.mode }); }
-      } else if (snaps.length) {
-        const at = performance.now() - 150;
-        while (snaps.length > 2 && snaps[1].t <= at) snaps.shift();
-        const [a, b] = snaps;
-        if (!b || at <= a.t) shown = { ...a };
-        else if (at <= b.t) { const k = (at - a.t) / (b.t - a.t); shown = { ...b, x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k }; }
-        else { const k = Math.min(0.15, (at - b.t) / 1000) / Math.max(0.05, (b.t - a.t) / 1000); shown = { ...b, x: b.x + (b.x - a.x) * k, z: b.z + (b.z - a.z) * k }; } // 下一筆晚到：照原來的方向再走一點點
-      }
+        if (S().mode === 'multi' && performance.now() - npcAt > 120) { npcAt = performance.now(); conn.send({ t: 'npc', z: w.zone, w: [+w.x.toFixed(2), +w.z.toFixed(2), +w.yaw.toFixed(2)], m: w.mode, at: Math.round(npcAt) }); }
+      } else shown = track.at(performance.now()) ?? shown;
       // 轉身慢慢轉（不要一下子轉過去；多人時位置每 0.12 秒才來一次，轉向會一格一格的）
       let dy = shown.yaw - faceYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); faceYaw += dy * Math.min(1, dt * 10);
       if (shown.mode !== lastMode) { // 守夜人回蝕巢／又出來找人：告訴大家
@@ -193,7 +193,7 @@ export function createAct4({ world, conn, toast, say, talking, S, myUid, myChar,
         if (lastMode === 'rest' && shown.mode !== 'rest') toast(t('a4_hunt'));
         lastMode = shown.mode;
       }
-      warden.set({ ...shown, yaw: faceYaw, visible: true });
+      warden.set({ ...shown, yaw: faceYaw, visible: true, near: world.near(shown.x, shown.z) });
       warden.frame(dt, shown.mode);
       // 靠近的感覺：畫面邊緣變紅、童謠
       const d = shown.zone === mine.z ? Math.hypot(shown.x - mine.p[0], shown.z - mine.p[1]) : 99;
@@ -246,9 +246,7 @@ export function createAct4({ world, conn, toast, say, talking, S, myUid, myChar,
       switch (msg.t) {
         case 'npc': if (!isSim() && msg.w) {
           target = { x: msg.w[0], z: msg.w[1], yaw: msg.w[2], mode: msg.m, zone: msg.z };
-          const last = snaps[snaps.length - 1];
-          if (last && Math.hypot(last.x - target.x, last.z - target.z) > 4) snaps.length = 0; // 一下子移很遠（抓到人後退到遠處）：直接過去
-          snaps.push({ ...target, t: now }); if (snaps.length > 8) snaps.shift();
+          track.push(target, msg.at, now);
         } break;
         case 'grab': if (msg.uid === myUid) struggle(msg.until, msg.free ?? 1); else toast(t('a4_grab_other', { name: S().members.find((m) => m.uid === msg.uid)?.name ?? '?' })); break;
         case 'escaped': if (isSim()) ai.resolve(true, now, []); break;

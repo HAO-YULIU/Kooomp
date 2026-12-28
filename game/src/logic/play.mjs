@@ -104,6 +104,7 @@ export function startPlay({ conn, getState, myUid, toast, dev, devUser }) {
   function enterSegment(seg, first) {
     segment = seg;
     $('btn-remote').hidden = seg !== 'act4';
+    if (seg === 'prologue') world.prologueLights(true);
     if (seg === 'prologue' && first) {
       const i = Math.max(0, S().members.findIndex((m) => m.uid === myUid));
       world.teleport({ ...SPAWNS.prologue, x: SPAWNS.prologue.x + (i - 1.5) * 1.4 });

@@ -72,6 +72,7 @@ function makeRoomCuller(scene) {
     if (where.has(o)) return where.get(o);
     box.setFromObject(o); const list = [];
     if (!box.isEmpty()) for (const r of ROOMS) if (box.max.x > r.x[0] - 0.5 && box.min.x < r.x[1] + 0.5 && box.max.z > r.z[0] - 0.5 && box.min.z < r.z[1] + 0.5) list.push(r.id);
+    for (let q = o; q; q = q.parent) if (q.userData.prop === 'spiderweb') { list.own = true; break; } // 蜘蛛網一張就有 7 千多個面，又小又暗：只在自己的房間畫
     where.set(o, list); return list;
   };
   let cur = null;
@@ -83,11 +84,12 @@ function makeRoomCuller(scene) {
       if (!root.userData.static) continue;
       root.traverse((o) => {
         if (!o.isMesh || o.isSkinnedMesh) return;
-        const list = roomsOf(o), on = !list.length || list.some((id) => show.has(id));
+        const list = roomsOf(o), on = !list.length || (list.own ? list.includes(zone) : list.some((id) => show.has(id)));
         if (on) o.layers.enable(0); else { o.layers.disable(0); o.layers.enable(HIDDEN_LAYER); }
       });
     }
   };
+  cull.reset = () => { cur = null; }; // 場景多了東西：下一格重新分房間
   cull.near = (x, z) => { if (!cur) return true; const r = ROOMS.find((q) => x >= q.x[0] && x <= q.x[1] && z >= q.z[0] && z <= q.z[1]); return !r || (near.get(cur)?.has(r.id) ?? true); };
   return cull;
 }
@@ -99,6 +101,7 @@ export function createWorld(canvas, lang = 'zh') {
   const fullRatio = gfx || Math.min(devicePixelRatio, isTouch ? 1.5 : 2), minRatio = gfx || (isTouch ? 0.6 : 0.85);
   // 省電模式（設定裡開）：每秒最多 30 格、解析度最多 1 倍（手機發燙、比較舊的手機用）
   let lowPower = (() => { try { return localStorage.getItem('ml_lowpower') === '1'; } catch { return false; } })();
+  let slowAvg = 1 / 60; // 最近每格花幾秒
   let maxRatio = lowPower ? Math.min(1, fullRatio) : fullRatio;
   let ratio = maxRatio, slowT = 0, fastT = 0, holdUp = 0, smallT = 1, smallProps = null; // holdUp：剛降過解析度，這幾秒內不升回去
   renderer.setPixelRatio(ratio);
@@ -138,7 +141,15 @@ export function createWorld(canvas, lang = 'zh') {
   helga.visible = false; scene.add(helga);
 
   if (new URLSearchParams(location.search).has('dev')) window.__world = { renderer, scene, camera }; // 本機測試：量效能用
-  const cullRooms = makeRoomCuller(scene); let compiledRoots = -1, compiling = null;
+  const cullRooms = makeRoomCuller(scene); let compiledRoots = -1, compiling = null, preparing = false;
+  // 把一個房間裡的東西（貼圖、模型）全部送進顯示卡：從正上方往下看整個房間，畫在畫面角落的一個點上（下一格就被蓋掉）
+  function warmRoom(id) {
+    const r = ROOMS.find((q) => q.id === id); if (!r) return;
+    const w = (r.x[1] - r.x[0]) / 2 + 1, d = (r.z[1] - r.z[0]) / 2 + 1, cam = new THREE.OrthographicCamera(-w, w, d, -d, 0.01, 80);
+    cam.position.set((r.x[0] + r.x[1]) / 2, 40, (r.z[0] + r.z[1]) / 2); cam.rotation.x = -Math.PI / 2; cam.layers.enable(HIDDEN_LAYER);
+    renderer.setViewport(0, 0, 1, 1);
+    try { renderer.render(scene, cam); } finally { renderer.setViewport(0, 0, innerWidth, innerHeight); }
+  }
 
   // ---- 調查時鏡頭靠近（2026-10-22 製作人：謎題要連進場景）----
   // focus(東西)：鏡頭滑到那個東西前面看著它；謎題視窗靠右，東西在畫面左邊。unfocus() 滑回玩家的眼睛。
@@ -180,6 +191,7 @@ export function createWorld(canvas, lang = 'zh') {
   const marks = [];
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (camera.view?.enabled) setShift?.(true); };
   addEventListener('resize', resize); resize();
+  const setRatio = (r) => { ratio = r; renderer.setDrawingBufferSize(innerWidth, innerHeight, r); }; // 解析度和大小一次設好（分開設會重建畫布兩次）
 
   let dark = null; // 熄燈前的亮度
   const bornAt = performance.now();
@@ -263,6 +275,18 @@ export function createWorld(canvas, lang = 'zh') {
       if (state) { helga.position.set(state.x, 0, state.z); helga.rotation.y = state.yaw; }
     },
     ready: () => compiling ?? Promise.resolve(), // 材質都編譯好了（載入畫面等它）
+    near: (x, z) => cullRooms.near(x, z),
+    prologueLights(on) { scene.traverse((o) => { if (o.isLight && o.userData.prologue) o.visible = on; }); },
+    // 換一幕（畫面全黑）時先把材質編譯好、把這些房間的東西都送進顯示卡；中間不畫畫面。之後跑進去才不會停一下
+    async prepare(rooms) {
+      preparing = true;
+      try {
+        cullRooms.reset(); scene.updateMatrixWorld(true);
+        const comp = renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve();
+        await Promise.race([comp.catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
+        for (const id of rooms) { warmRoom(id); await new Promise((r) => setTimeout(r, 30)); }
+      } finally { preparing = false; }
+    },
     prewarm() { if (compiling) return compiling.then(() => this.prewarm()); compiling = (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve()).catch(() => {}).finally(() => { compiling = null; }); return compiling; }, // 新出現的東西（守夜人、蝕巢的屍體）先編譯好
     brightness: savedBright,
     setBrightness(v) { this.brightness = v; renderer.toneMappingExposure = EXPOSURE * v; try { localStorage.setItem('ml_bright', String(v)); } catch { /* 無痕模式 */ } },
@@ -364,14 +388,17 @@ export function createWorld(canvas, lang = 'zh') {
         m.mesh.material.opacity = 0.45 * Math.min(1, left * 3); m.mesh.rotation.y += dt;
         if (left <= 0) { scene.remove(m.mesh); marks.splice(i, 1); }
       }
+      if (preparing) { slowT = fastT = 0; return; }
       renderer.render(scene, camera);
       // 自動解析度：連續 1.5 秒每格超過 1/40 秒就降一級；連續 8 秒都在 1/55 秒內就升一級
       const slow = lowPower ? 1 / 24 : 1 / 40, fast = lowPower ? 1 / 32 : 1 / 55; // 省電模式本來就是每秒 30 格，不要因此一直降解析度
+      slowAvg += (Math.min(dt, 0.05) - slowAvg) * 0.05;
       if (dt > slow) { slowT += dt; fastT = 0; } else if (dt < fast) { fastT += dt; slowT = 0; } else { slowT = Math.max(0, slowT - dt); fastT = 0; }
       // 每次改解析度畫面都會頓一下：降過之後 40 秒內不升回去（2026-10-31：守夜人一出現就降、走開又升，來回切換，看起來一頓一頓的）
       holdUp = Math.max(0, holdUp - dt);
-      if (slowT > 1.5 && ratio > minRatio) { ratio = Math.max(minRatio, ratio - 0.15); renderer.setPixelRatio(ratio); resize(); slowT = 0; holdUp = 40; }
-      else if (fastT > 8 && ratio < maxRatio && holdUp <= 0) { ratio = Math.min(maxRatio, ratio + 0.1); renderer.setPixelRatio(ratio); resize(); fastT = 0; }
+      // 2026-12-28：守夜人靠近時以前要連降好幾次（每次都頓一下），改成看差多少一次降到位；而且一次只重設一次畫布
+      if (slowT > 1.5 && ratio > minRatio) { const k = Math.min(0.9, Math.max(0.6, Math.sqrt(1 / 50 / slowAvg))); setRatio(Math.max(minRatio, ratio * k)); slowT = 0; holdUp = 40; }
+      else if (fastT > 8 && ratio < maxRatio && holdUp <= 0) { setRatio(Math.min(maxRatio, ratio + 0.1)); fastT = 0; }
     },
   };
 }

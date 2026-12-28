@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { loadCharacter } from './characters.mjs';
 import { placeProp } from './models.mjs';
+import { freezeSkinned } from './freeze.mjs';
 
 // 固定的亂數（每次進遊戲血跡都長一樣）
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -195,6 +196,7 @@ export async function buildSenior(parent, x, z) {
   const hp = hand ? W(hand) : new THREE.Vector3(x + 0.9, 0.1, z + 0.3);
   lantern.position.set(hp.x + 0.12, 0.1, hp.z); lantern.rotation.z = -0.5; // 倒在地上，手還握著提把
   lantern.traverse((o) => { o.castShadow = true; }); parent.add(lantern);
+  freezeSkinned(group); // 姿勢擺好了，不會再動：拿掉骨架（省計算，也才會跟著房間藏起來）
   return { group, lantern };
 }
 
@@ -322,5 +324,6 @@ export async function buildVictim(parent, x, z, face = [-1, 0], { seed = 41 } = 
   if (bns.Head) bloodPool(parent, W(bns.Head).x, W(bns.Head).z, 0.45, { seed: seed + 3, y: 0.017 }); // 嘴巴流出來的血
   // 身體下面一大灘血
   bloodPool(parent, x, z, 1.3, { seed: seed + 2, y: 0.016 });
+  freezeSkinned(group);
   return group;
 }

@@ -2,10 +2,14 @@
 // 先：cd tools && npm run build:plain，再 npx wrangler dev（.dev.vars 的 DEV_AUTH=1），然後：
 //   node tools/e2e/full-play.cjs 1        單人（電腦）
 //   node tools/e2e/full-play.cjs 2        兩人（電腦開房＋手機加入）
+//   node tools/e2e/full-play.cjs 3        三人（電腦×2＋手機）
 //   node tools/e2e/full-play.cjs 4        四人（電腦×2、手機×2；其中一個用英文介面）
 // 結果：最後列出所有發現的問題（畫面超出、網頁錯誤、卡住、解不開）。截圖在 /tmp/claude-0/shots（或環境變數 SHOTS）。
 const { Player, sleep, issues, stamp, HOUSE_I, close } = require('./bot.cjs');
 const N = +(process.argv[2] || 1);
+// 失敗場：LOSE=1 → 一路玩到第四幕，然後照真人會輸的方式輸掉（守夜人是真的 AI、真的來抓），再按「從第四幕開頭重來」，確認大家都回到開頭。
+//   1 人＝力氣和復活用完；2、4 人＝全員被拖進蝕巢；3 人＝躲到時間到（倒數用開發者工具快轉，35 分鐘不用真的等）。
+const LOSE = process.env.LOSE === '1';
 const FROM = process.env.FROM || ''; // 只測某一段以後（例如 FROM=act4：用開發者工具跳過去；平常不用）
 
 (async () => {
@@ -18,6 +22,7 @@ const FROM = process.env.FROM || ''; // 只測某一段以後（例如 FROM=act4
   const setups = {
     1: [{ name: '單人甲', mobile: false, house: 'grimoire' }],
     2: [{ name: '雙人甲', mobile: false, house: 'eldrin' }, { name: '雙人乙', mobile: true, house: 'ouroboros' }],
+    3: [{ name: '三人甲', mobile: false, house: 'belmont' }, { name: '三人乙', mobile: true, house: 'grimoire' }, { name: '三人丙', mobile: false, house: 'ouroboros' }],
     4: [{ name: '四人甲', mobile: false, house: 'grimoire' }, { name: '四人乙', mobile: true, house: 'belmont' }, { name: '四人丙', mobile: false, house: 'eldrin', lang: 'en' }, { name: '四人丁', mobile: true, house: 'ouroboros' }],
   };
   void houses;
@@ -67,6 +72,7 @@ const FROM = process.env.FROM || ''; // 只測某一段以後（例如 FROM=act4
       const card = p.page.locator('#char-pick button').nth(['yuexi', 'vaughn', 'elora', 'cyril'].indexOf(p.char));
       await sleep(800); await p.tap(card); await sleep(800);
       await p.checkLayout('等待室');
+      await p.page.waitForFunction(() => document.getElementById('btn-ready').classList.contains('primary'), null, { timeout: 60000 }); // 角色確定了（準備鈕亮起來）才按
       await p.tap('#btn-ready'); await sleep(800);
     }
     await host.shot('wait-room');
@@ -143,10 +149,13 @@ const FROM = process.env.FROM || ''; // 只測某一段以後（例如 FROM=act4
           await p.tap(p.page.locator('#panel-body .zodiac button').nth(7)); // 天蠍
         } else if (p.house === 'ouroboros') {
           await p.inspect(TH('hourglass')); await p.checkLayout('P06');
-          const flip7 = p.page.locator('#panel-body .glass button').first(), row = p.page.locator('#panel-body > div > div.row').last().locator('button');
-          const t0 = Date.now(); const at = async (sec) => { const w = t0 + sec * 1000 - Date.now(); if (w > 0) await sleep(w); };
-          await p.tap(row.nth(0)); // 兩個一起翻
-          await at(7); await p.tap(flip7); await at(11); await p.tap(flip7); await at(15); await p.tap(row.nth(1)); // 敲門
+          const wait = p.page.locator('#panel-body .row button.small').first(); // 「繼續等」只有沙漏漏完、時間停住的時候才看得到
+          const paused = (label) => wait.waitFor({ state: 'visible', timeout: 40000 }).catch(() => p.issue(`P06 沙漏沒有停下來等人（${label}）`));
+          const flip7 = () => p.tap(p.page.locator('#panel-body .hourglasses .glass').nth(0).locator('button'));
+          const row = p.page.locator('#panel-body .row button');
+          await p.tap(row.nth(0)); await paused('第 7 刻'); await flip7(); // 兩個一起翻 → 7 漏完，翻 7
+          await paused('第 11 刻'); await flip7(); // 11 漏完，再翻 7（剛好剩 4）
+          await paused('第 15 刻'); await p.tap(row.nth(1)); // 敲門
         }
         const pid = { grimoire: 'P04', belmont: 'P05', eldrin: 'P03', ouroboros: 'P06' }[p.house];
         if (!(await p.waitSolved(pid, 20000))) { p.issue(`${pid} 沒解開：${await p.status()}`); await p.shot(`fail-${pid}`); }
@@ -298,6 +307,58 @@ const FROM = process.env.FROM || ''; // 只測某一段以後（例如 FROM=act4
       await waitSeg('act4');
     }
     // ================= 第四幕：守夜人 =================
+    if (LOSE && after(await seg()) <= 6) {
+      const want = N === 1 ? 'revives' : N === 3 ? 'time' : 'captured';
+      step(`第四幕（失敗場）：${{ revives: '一個人一直被抓，力氣和復活用完', captured: '大家在迷宮裡亂跑，一個一個被抓走，沒有人救', time: '大家躲著不敢動，時間到' }[want]}`);
+      await all((p) => p.clearTalk()); await sleep(2000); await all((p) => p.clearTalk());
+      const isLost = (p) => p.page.isVisible('#a4lost'), count = {};
+      for (const p of P) { // 被抓到：有力氣就掙脫（一個人最多 2 次），沒力氣了就只能被抓
+        count[p.name] = { grab: 0, free: 0 };
+        p.hook = async () => {
+          if (!(await p.page.isVisible('#a4grab'))) return; const c = count[p.name]; c.grab++;
+          const none = await p.page.evaluate(() => document.getElementById('a4grab').classList.contains('none'));
+          p.log(`被抓到了（第 ${c.grab} 次）${none ? '：沒力氣了' : '：連點掙脫'}`); if (c.grab === 1) await p.shot('grabbed');
+          if (!none) { c.free++; for (let k = 0; k < 14; k++) { if (p.mobile) await p.page.locator('#a4grab').tap({ timeout: 500 }).catch(() => {}); else await p.page.keyboard.press('Space'); await sleep(50); } }
+          await sleep(1500);
+        };
+      }
+      if (want === 'time') {
+        await all(async (p) => { await p.walk({ x: 108 + (P.indexOf(p) - 1) * 0.8, z: 5, tol: 1 }, { label: '縮在入口' }); });
+        const r = await host.page.evaluate(() => window.__conn.request({ t: 'dev', deadline: 60000 })); host.log('倒數快轉到剩 60 秒：', JSON.stringify(r));
+        await sleep(20000); host.log('畫面上的倒數：', await host.page.locator('#a4clock').innerText()); await all((p) => p.checkLayout('倒數快到了'));
+      }
+      const until = Date.now() + 1500000; const spots = [[112, 12], [116, 7.75], [130, 7.75], [146, 7.75], [155, 8], [108, 12], [140, 7.75]];
+      await all(async (p, i) => {
+        for (let n = P.indexOf(p); Date.now() < until && !(await isLost(p)); n++) {
+          await p.hook(); await p.clearTalk(3);
+          if (want === 'time' || (await p.page.isVisible('#a4bound')) || (await p.page.isVisible('#a4grab'))) { await sleep(500); continue; }
+          const w = await p.page.evaluate(() => { const a = window.__ml.act4?.dev?.warden?.(); return a ? { x: a.x, z: a.z, mode: a.mode } : null; });
+          const [x, z] = w ? [w.x, w.z] : spots[n % spots.length];
+          await p.walk({ x, z, tol: 2 }, { label: '亂跑', run: true, maxMs: 15000, quiet: true });
+        } void i;
+      });
+      if (!(await isLost(host))) host.issue(`第四幕一直沒有判定輸（${JSON.stringify(count)}，狀態 ${JSON.stringify((await host.st()).act4)}）`);
+      await sleep(1500);
+      for (const p of P) {
+        if (!(await isLost(p))) { p.issue('隊伍輸了，但這個人的畫面沒有出現「你們被同化了」'); continue; }
+        const s = await p.st(); p.log('輸的畫面：', (await p.page.locator('#a4lost').innerText()).replace(/\s+/g, ' '), JSON.stringify(count[p.name]));
+        if (s.act4?.lost !== want) p.issue(`輸的原因是 ${s.act4?.lost}，應該是 ${want}`);
+        await p.checkLayout('輸了'); await p.shot('lost');
+      }
+      step('第四幕（失敗場）：按「從第四幕開頭重來」');
+      const who = P[N - 1]; await who.tap('#a4lost button'); await sleep(4000); await all((p) => p.clearTalk());
+      for (const p of P) {
+        const s = await p.st();
+        if (await isLost(p)) p.issue('按了重來，「你們被同化了」還在');
+        if (await p.page.isVisible('#a4bound')) p.issue('按了重來，還被綁在蝕巢裡');
+        if (s.act4?.lost || Object.keys(s.nest ?? {}).length) p.issue(`重來以後房間狀態沒清乾淨：${JSON.stringify({ lost: s.act4?.lost, nest: s.nest })}`);
+        if (Math.hypot(s.x - A4.A4_SPAWN.x, s.z - A4.A4_SPAWN.z) > 6) p.issue(`重來以後沒回到第四幕開頭（在 ${s.x},${s.z}）`);
+        const x0 = [s.x, s.z]; await p.turnTo(Math.PI); await p.hold(900); const e = await p.st(); if (Math.hypot(e.x - x0[0], e.z - x0[1]) < 0.3) { await p.turnTo(0); await p.hold(900); const f = await p.st(); if (Math.hypot(f.x - x0[0], f.z - x0[1]) < 0.3) p.issue('重來以後走不動'); }
+        if (await p.page.evaluate(() => +getComputedStyle(document.getElementById('a4curtain')).opacity > 0.05)) { await sleep(9000); if (await p.page.evaluate(() => +getComputedStyle(document.getElementById('a4curtain')).opacity > 0.05)) p.issue('重來以後黑幕沒有拉開'); }
+        p.log('重來：', JSON.stringify({ x: e.x, z: e.z, 倒數: await p.page.locator('#a4clock').innerText().catch(() => '') })); await p.shot('retry');
+      }
+      result.lost = want; throw new Error('失敗場完成');
+    }
     if (after(await seg()) <= 6) {
       step('第四幕：被抓到就連點掙脫；鐵門（P26）走到一次後躲起來遠距解開');
       for (const p of P) p.hook = async () => { if (await p.page.isVisible('#a4grab')) { p.log('被抓到了！連點掙脫'); for (let k = 0; k < 14; k++) { if (p.mobile) await p.page.locator('#a4grab').tap().catch(() => {}); else await p.page.keyboard.press('Space'); await sleep(60); } await sleep(1500); } };
@@ -342,13 +403,15 @@ const FROM = process.env.FROM || ''; // 只測某一段以後（例如 FROM=act4
     });
     result.reached = await seg();
   } catch (e) {
+    if (e.message !== '失敗場完成') {
     console.log('測試中斷：', e.message.split('\n')[0]); issues.push(`測試中斷：${e.message.split('\n')[0]}`);
     for (const p of P) await p.shot('crash');
+    }
   }
   result.reached = await P[0].st().then((s) => s?.seg).catch(() => '?');
   console.log('\n======== 結果 ========');
   console.log(result.steps.join('\n'));
-  console.log('到達：', result.reached);
+  console.log('到達：', result.reached, result.lost ? `（失敗場：${result.lost}，已重來）` : '');
   console.log(issues.length ? `問題 ${issues.length} 個：\n- ${issues.join('\n- ')}` : '沒有發現問題');
   await close();
   process.exit(0);

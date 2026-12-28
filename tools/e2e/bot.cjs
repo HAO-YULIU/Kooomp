@@ -11,6 +11,16 @@ const PAGE_JS = fs.readFileSync(path.join(__dirname, 'bot-page.js'), 'utf8');
 const HOUSE_I = { eldrin: 0, grimoire: 1, belmont: 2, ouroboros: 3 };
 const CHAR_OF = { eldrin: 'elora', grimoire: 'yuexi', belmont: 'vaughn', ouroboros: 'cyril' };
 const CHAR_NAME = { elora: '艾洛拉', yuexi: '月晞', vaughn: '沃恩', cyril: '西里爾' };
+// 3D 畫面平常不畫（2026-12-28）：沒有顯示卡的電腦一秒只有幾格，1～4 人從頭玩到尾跑不完。其他程式（走路、守夜人、連線、謎題）照正常速度跑；
+// 截圖那一刻才真的畫一格。想要全程都畫：環境變數 RENDER=1。畫面順不順要另外量，不能用這個看。
+const NO_RENDER = () => {
+  let real = null; window.__drawOne = false;
+  Object.defineProperty(window, '__world', { configurable: true, get: () => real, set(v) {
+    real = v; const { renderer: R, camera } = v, draw = R.render.bind(R);
+    R.compileAsync = () => Promise.resolve();
+    R.render = (scene, cam) => { if (window.__drawOne && cam === camera) { window.__drawOne = false; draw(scene, cam); window.__drawn = (window.__drawn ?? 0) + 1; } else { camera.updateWorldMatrix(true, false); } };
+  } });
+};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const t0 = Date.now();
 const stamp = () => `${String(Math.floor((Date.now() - t0) / 60000)).padStart(3)}m${String(Math.floor((Date.now() - t0) / 1000) % 60).padStart(2, '0')}s`;
@@ -36,7 +46,7 @@ class Player {
       : { viewport: this.viewport ?? { width: 1280, height: 720 }, deviceScaleFactor: 1 };
     this.ctx = await b.newContext(opts);
     await this.ctx.addInitScript(PAGE_JS);
-    await this.ctx.addInitScript(() => { try { localStorage.setItem('ml_lowpower', '1'); } catch { /* */ } });
+    if (process.env.RENDER !== '1') await this.ctx.addInitScript(NO_RENDER); else await this.ctx.addInitScript(() => { try { localStorage.setItem('ml_lowpower', '1'); } catch { /* */ } });
     this.page = await this.ctx.newPage(); this.page.setDefaultTimeout(120000);
     this.page.on('pageerror', (e) => { this.errors.push(e.message); this.issue(`網頁錯誤：${e.message}`); });
     this.page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|favicon|AudioContext|autoplay/i.test(m.text())) this.log('console.error', m.text().slice(0, 200)); });
@@ -53,7 +63,7 @@ class Player {
   async tapText(text, scope = '#panel-body') { if (typeof text === 'string' && text.length === 1) text = new RegExp(`^${text}$`); await this.tap(this.page.locator(`${scope} button`, { hasText: text })); }
   async type(sel, text) { const loc = typeof sel === 'string' ? this.page.locator(sel).first() : sel; await this.tap(loc); await loc.fill(''); await loc.pressSequentially(String(text), { delay: 40 }); }
   async st() { return this.page.evaluate(() => window.__bot.st()); }
-  async shot(name) { const f = path.join(SHOTS, `${this.name}-${name}.png`); await this.page.screenshot({ path: f }).catch(() => {}); return f; }
+  async shot(name) { const f = path.join(SHOTS, `${this.name}-${name}.png`); if (process.env.RENDER !== '1' && process.env.NO3D !== '1') { await this.page.evaluate(async () => { if (!window.__world) return; const n = window.__drawn ?? 0; window.__drawOne = true; const t = Date.now(); while ((window.__drawn ?? 0) === n && Date.now() - t < 60000) await new Promise((r) => setTimeout(r, 50)); }).catch(() => {}); } await this.page.screenshot({ path: f }).catch(() => {}); return f; }
   async checkLayout(where) {
     await sleep(1500); // 視窗滑進來的動畫跑完再量
     const o = await this.page.evaluate(() => window.__bot.overflow()).catch(() => []);
@@ -114,7 +124,7 @@ class Player {
     }
   }
   // 走到某個地方（goal：{x,z,tol} 或 {rect,reach}）
-  async walk(goal, { maxMs = 240000, run = false, label = '' } = {}) {
+  async walk(goal, { maxMs = 240000, run = false, label = '', quiet = false } = {}) {
     await this.page.evaluate(() => { window.__botComp = true; });
     const until = Date.now() + maxMs; let stuck = 0, lastPos = null;
     while (Date.now() < until) {
@@ -131,10 +141,10 @@ class Player {
       await this.hold(Math.max(250, Math.min(1500, (d / (run ? 3.6 : 2.0)) * 1000)), { run });
       const s = await this.st();
       if (lastPos && Math.hypot(s.x - lastPos[0], s.z - lastPos[1]) < 0.05) { stuck++; if (stuck % 3 === 0) { await this.page.keyboard.press('KeyS').catch(() => {}); } } else stuck = Math.max(0, stuck - 1);
-      if (stuck > 25) { this.issue(`走路卡住了（${label}，在 ${s.x},${s.z}）`); return false; }
+      if (stuck > 25) { if (!quiet) this.issue(`走路卡住了（${label}，在 ${s.x},${s.z}）`); return false; }
       lastPos = [s.x, s.z];
     }
-    this.issue(`走太久沒走到（${label}）`); return false;
+    if (!quiet) this.issue(`走太久沒走到（${label}）`); return false;
   }
   // 走到東西旁邊，看著它，按調查
   async inspect(thing, { label, reach = 2.0 } = {}) {

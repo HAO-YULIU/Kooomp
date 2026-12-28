@@ -40,7 +40,9 @@ export function createWarden(scene, { view = 12, fov = 60 } = {}) {
   let t = 0;
   return {
     group: g,
-    set({ x, z, yaw, visible = true, mode }) {
+    set({ x, z, yaw, visible = true, near = true, mode }) {
+      g.userData.near = near; // 在別的房間（看不到）：模型不畫、動作不算，燈和聲音照舊
+      if (!visible && g.visible) { g.position.set(0, -200, 0); g.userData.near = false; beam.intensity = 0; return; } // 退場：搬到地底下。藏起來的話燈的數量會變，全部材質要重新準備，會停一下
       g.visible = visible; if (!visible) return;
       g.position.set(x, 0, z); g.rotation.y = yaw;
       beam.intensity = mode === 'stun' ? 8 : mode === 'chase' ? 90 : 60;

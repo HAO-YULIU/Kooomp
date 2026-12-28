@@ -166,7 +166,7 @@ decorators.npc.push(({ key, group }) => {
     let told = false, last = null, speed = 0;
     const clock = new THREE.Clock();
     let curMode = 'patrol', lastDraw = 0;
-    group.userData.update = (dt, mode) => { told = true; curMode = mode; w.play(MODE_ANIM[mode] || 'walk'); w.update(dt, mode); };
+    group.userData.update = (dt, mode) => { told = true; curMode = mode; w.root.visible = group.userData.near !== false; if (!w.root.visible) return; w.play(MODE_ANIM[mode] || 'walk'); w.update(dt, mode); };
     // 守夜人的聲音：畫它的時候算跟玩家（鏡頭）的距離、在左邊還右邊；看不到（別的房間、還沒出場）就慢慢安靜
     const wp = new THREE.Vector3(), cp = new THREE.Vector3(), right = new THREE.Vector3();
     const voice = (camera, dt) => {
