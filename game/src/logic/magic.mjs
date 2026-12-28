@@ -33,6 +33,9 @@ function shadePlane(kind) { // 半透明的影子：學生（仰著頭）、貓
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 2.1), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide })); return m;
 }
 
+// 圓的光點（沒有貼圖的話，光點是一個一個小方塊）
+function dotTex() { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, '#fff'); r.addColorStop(0.35, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); }
+
 /**
  * world＝createWorld()；send(訊息)；line(文字)＝畫面上方浮出一句話；lang；myUid；onSecret(找到幾個, 全部, 是不是新的)
  */
@@ -71,7 +74,7 @@ export function createMagic({ world, send, line, lang, onSecret = () => {} }) {
   }
   // 可以施法的東西旁邊的光點（顯影咒）；只有一個，幾十個點一起畫
   const PN = 60, pp = new Float32Array(PN * 3).fill(-99), pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
-  const motes = new THREE.Points(pg, new THREE.PointsMaterial({ color: '#c0b0ff', size: 0.06, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); motes.frustumCulled = false; motes.visible = false; root.add(motes);
+  const motes = new THREE.Points(pg, new THREE.PointsMaterial({ map: dotTex(), color: '#c0b0ff', size: 0.09, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); motes.frustumCulled = false; motes.visible = false; root.add(motes);
   const M = { t: 0, dur: 1, list: [] };
   const burst = (points, color, dur = 1.6) => { M.list = points; M.t = dur; M.dur = dur; motes.material.color.set(color); motes.visible = points.length > 0; };
 
