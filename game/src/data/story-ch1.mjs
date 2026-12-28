@@ -206,6 +206,24 @@ export const SORTING = [
     a: [['為了保護重要的人', 'to protect someone who matters'], ['為了找到答案', 'to find answers'], ['為了變強', 'to become stronger'], ['為了得到我想要的', 'to get what I want']] },
 ];
 export const SORTING_HOUSES = ['eldrin', 'grimoire', 'belmont', 'ouroboros'];
+// 分院鏡聽到回答之後說的話（第幾題 → 選了哪一個）
+export const SORTING_REPLY = [
+  [['他們都在。還多了一個。', 'They are all there. And one more.'], ['十二步。然後停了。', 'Twelve steps. Then it stopped.'], ['門把是溫的。', 'The handle was warm.'], ['它也在裝。', 'It was pretending, too.']],
+  [['燈照得見路，也照得見你。', 'A lamp finds the path. It also finds you.'], ['有些書會先讀你。', 'Some books read you first.'], ['你握得很緊。', 'You are gripping it so tightly.'], ['現在我也知道了。', 'Now I know it too.']],
+  [['你原諒得真快。', 'You forgive so quickly.'], ['真相不會謝你。', 'The truth will not thank you.'], ['對方會先移開視線。', 'They will look away first.'], ['你記得的，比你承認的多。', 'You remember more than you admit.']],
+  [['那我把燈熄了。', 'Then let me put out the lights.'], ['你叫什麼名字？我忘了。', 'What was your name? I forget.'], ['那就站著，看著。', 'Then stand there, and watch.'], ['你已經選了。', 'You have already chosen.']],
+  [['它四百年前就熄了。', 'It went out four hundred years ago.'], ['少了一顆。你看到了嗎？', 'One is missing. Did you see?'], ['今晚的月亮沒有動過。', 'The moon has not moved tonight.'], ['它們在往回走。', 'They are moving backwards.']],
+  [['門後面的，也在等。', 'What is behind it is waiting, too.'], ['鎖在另一邊。', 'The lock is on the other side.'], ['它喜歡聽你敲門。', 'It likes to hear you knock.'], ['每一條路都經過這裡。', 'Every way leads past here.']],
+  [['那就別讓它熄掉。', 'Then do not let it go out.'], ['等你知道得夠多，再說一次。', 'Say that again when you know enough.'], ['你總是先跑的那個。', 'You are always the first to run.'], ['這句話，你說過了。', 'You have said that before.']],
+  [['他們知道嗎？', 'Do they know?'], ['你會找到的。別後悔。', 'You will find them. Do not regret it.'], ['那，代價呢？', 'And the price?'], ['誠實。我喜歡。', 'Honest. I like that.']],
+];
+// 宣布學院時的那一句
+export const SORTING_VERDICT = {
+  eldrin: ['你怕黑，所以一直替別人提著燈。', 'You fear the dark — so you carry the lamp for everyone else.'],
+  grimoire: ['你想知道的事，有些會讓你睡不著。', 'Some of what you want to know will keep you awake.'],
+  belmont: ['門還沒開，你的手已經在推了。', 'The door is still shut, and your hand is already pushing.'],
+  ouroboros: ['你早就知道我會這麼說。', 'You already knew I would say this.'],
+};
 
 // P07：燭光的摩斯密碼表（貼在書桌上）
 export const MORSE_TABLE = [['0', '-----'], ['1', '.----'], ['2', '..---'], ['3', '...--'], ['4', '....-'], ['5', '.....'], ['6', '-....'], ['7', '--...'], ['8', '---..'], ['9', '----.']];

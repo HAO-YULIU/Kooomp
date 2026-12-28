@@ -51,7 +51,7 @@ class Player {
     this.page.on('pageerror', (e) => { this.errors.push(e.message); this.issue(`網頁錯誤：${e.message}`); });
     this.page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|favicon|AudioContext|autoplay/i.test(m.text())) this.log('console.error', m.text().slice(0, 200)); });
     if (this.mobile) this.cdp = await this.ctx.newCDPSession(this.page);
-    const q = new URLSearchParams({ dev: this.name, gfx: '0.3', nocheck: '' });
+    const q = new URLSearchParams({ dev: this.name, gfx: '0.3', nocheck: '', nointro: '' });
     await this.page.goto(`${BASE}?${q}`);
   }
   // ---------- 基本操作（真的點擊／按鍵） ----------

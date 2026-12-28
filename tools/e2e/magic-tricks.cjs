@@ -8,8 +8,8 @@ const t0 = Date.now(), log = (...a) => console.log(`${((Date.now() - t0) / 1000)
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
   const p = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage(); p.setDefaultTimeout(60000); p.on('pageerror', (e) => bad.push(`程式錯誤：${e.message}`));
   await p.addInitScript(() => { try { localStorage.setItem('ml_tutorial_seen', '1'); } catch { /**/ } });
-  await p.goto(`${BASE}?dev=trick${Date.now() % 1e5}&gfx=${process.env.GFX || (SHOTS ? 0.8 : 0.25)}&nocheck`); await p.click('#age-ok'); await p.click('#btn-solo');
-  for (let i = 0; i < 8; i++) { const c = p.locator('#panel .choice').first(); await c.waitFor({ timeout: 15000 }).catch(() => {}); if (!(await c.count())) break; await c.click(); await p.waitForTimeout(150); }
+  await p.goto(`${BASE}?dev=trick${Date.now() % 1e5}&gfx=${process.env.GFX || (SHOTS ? 0.8 : 0.25)}&nocheck&nointro`); await p.click('#age-ok'); await p.click('#btn-solo');
+  await require('./rite.cjs')(p, 0);
   await p.waitForFunction(() => document.getElementById('btn-ready').classList.contains('primary')); await p.click('#btn-ready'); await p.waitForTimeout(500); await p.click('#btn-start');
   await p.waitForFunction(() => window.__ml && document.getElementById('loading').hidden, null, { timeout: 150000 }); log('進遊戲了');
   const clear = () => p.evaluate(async () => { for (let i = 0; i < 80 && !document.getElementById('dialog').hidden; i++) { dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true })); await new Promise((r) => setTimeout(r, 60)); } });

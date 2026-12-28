@@ -18,8 +18,7 @@ const { Player, sleep, issues, close } = require('./bot.cjs');
     const code = (await A.page.textContent('#room-code')).trim();
     await B.type('#join-code', code); await B.tap('#btn-join'); await B.page.locator('#s-wait').waitFor({ state: 'visible' });
     for (const p of [A, B]) {
-      await p.page.locator('#panel .choice').first().waitFor({ state: 'visible' });
-      for (let i = 0; i < 30; i++) { const n = await p.page.locator('#panel .choice').count(); if (!n) { if (i > 2) break; await sleep(500); continue; } await p.tap(p.page.locator('#panel .choice').nth(p.house === 'grimoire' ? 1 : 2)); await sleep(450); }
+      await require('./rite.cjs')(p.page, p.house === 'grimoire' ? 1 : 2, { tap: (l) => p.tap(l) });
       await p.page.waitForFunction(() => document.getElementById('panel').hidden);
       await sleep(800); await p.tap('#btn-ready'); await sleep(800);
     }

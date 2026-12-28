@@ -10,8 +10,8 @@ const { Player, sleep, issues, close } = require('./bot.cjs');
     await B.page.locator('#s-home').waitFor({ state: 'visible', timeout: 15000 }); await B.checkLayout('加入主畫面'); await B.shot('home-tip');
     log(`加入主畫面建議出現（${await B.page.locator('#home-steps li').count()} 個步驟）`); await B.tap('#home-skip');
     await B.page.locator('#s-menu').waitFor({ state: 'visible' }); log('選單');
-    await B.tap('#btn-solo'); await B.page.locator('#panel .choice').first().waitFor({ state: 'visible' });
-    for (let i = 0; i < 30; i++) { const n = await B.page.locator('#panel .choice').count(); if (!n) { if (i > 2) break; await sleep(500); continue; } await B.tap(B.page.locator('#panel .choice').nth(2)); await sleep(450); }
+    await B.tap('#btn-solo');
+    await require('./rite.cjs')(B.page, 2, { tap: (l) => B.tap(l) });
     await B.page.waitForFunction(() => document.getElementById('panel').hidden); await sleep(800); await B.tap('#btn-ready'); await sleep(1000); await B.tap('#btn-start'); log('出發');
     await B.page.locator('#loading').waitFor({ state: 'hidden', timeout: 900000 }); await B.page.waitForFunction(() => window.__w && window.__ml); log('載入完成');
     for (let i = 0; i < 12; i++) { const b = B.page.locator('#panel .tut-nav button.primary'); if (!(await b.count())) break; await B.tap(b); await sleep(300); }

@@ -3,7 +3,8 @@ import { t, errText, getLang, setLang } from './logic/i18n.mjs';
 import { HOUSES, CHARS, charOfHouse } from './logic/chars.mjs';
 import { signIn, lobbyGate, testPanel, isTest, devLogin, playerLogin, recordRun } from './net/platform.mjs';
 import { createRoom, roomInfo, connectRoom, mySave } from './net/room.mjs';
-import { openSorting } from './ui/sorting.mjs';
+import { openSorting, closeSorting, preloadSorting } from './ui/sorting.mjs';
+import { playIntro, introSeen, preloadIntro } from './ui/intro.mjs';
 import { DefaultLoadingManager } from 'three';
 import { setMusic, setMusicVolume, getMusicVolume } from './art/sfx.mjs';
 
@@ -73,6 +74,7 @@ paintMusic(); document.body.append(musicBtn);
 
 // ---------- 登入 ----------
 let me = null;
+if (!introSeen() && !params.has('nointro')) preloadIntro().catch(() => {}); // 第一次：先在背景下載開場的圖
 async function boot() {
   if (!window.supabase && !DEV) await new Promise((r) => addEventListener('load', r, { once: true }));
   me = await signIn().catch(() => null);
@@ -91,11 +93,14 @@ async function boot() {
     return show('s-login');
   }
   $('hello').textContent = t('hello', { name: me.name });
+  // 開場動畫：這台裝置第一次登入後自動播一次，可以跳過；選單可以重看
+  if (!introSeen() && !params.has('nointro')) { for (const s of screens) $(s).hidden = true; musicBtn.hidden = true; await playIntro(); musicBtn.hidden = false; }
   show('s-menu');
   if (crashed) { crashed = false; setTimeout(() => toast(t('crash_lowpower')), 800); }
   else if (/iP(hone|ad|od)/.test(navigator.userAgent) && !navigator.audioSession) { // 舊的 iPhone（iOS 16.4 以前）：靜音模式下網頁沒聲音，提醒一次
     try { if (!localStorage.getItem('ml_ios_mute')) { localStorage.setItem('ml_ios_mute', '1'); setTimeout(() => toast(t('ios_mute')), 800); } } catch { /* 無痕 */ }
   }
+  setTimeout(preloadSorting, 600); // 分院儀式的圖先下載
   setTimeout(() => import('./art/models.mjs').then((m) => m.preloadProps()).catch(() => {}), 1500); // 擺設的模型先在背景下載，按出發時就不用等
   showSave();
   const code = (params.get('room') || '').toUpperCase();
@@ -111,6 +116,7 @@ async function create(mode) {
   catch (e) { menuErr(e.message); }
   finally { for (const b of ['btn-solo', 'btn-create', 'btn-join']) $(b).disabled = false; }
 }
+$('btn-intro').onclick = async () => { musicBtn.hidden = true; await playIntro(); musicBtn.hidden = false; };
 $('btn-solo').onclick = () => create('solo');
 $('btn-create').onclick = () => create('multi');
 $('btn-join').onclick = () => join($('join-code').value.trim().toUpperCase());
@@ -208,10 +214,7 @@ function sortNow() {
     if (r.t === 'error') return ($('wait-err').textContent = errText(r.error));
     const me = state.members.find((m) => m.uid === myUid);
     if (!me?.char && !state.members.some((m) => m.char === charOfHouse(h))) { await conn.request({ t: 'char', char: charOfHouse(h) }); preview?.mood('smile'); }
-  });
-  // 中途關掉視窗：還是沒分學院，之後按按鈕可以再來
-  const close = document.getElementById('panel-close'), prev = close.onclick;
-  close.onclick = (e) => { sortingOpen = false; close.onclick = prev; prev?.(e); };
+  }, () => { sortingOpen = false; }); // 中途關掉：還是沒分學院，之後按按鈕可以再來
 }
 
 function renderWait() {
@@ -235,7 +238,7 @@ function renderWait() {
     const H = HOUSES[sortedHouse];
     sb.className = 'house-badge'; sb.style.setProperty('--hc', H.color); sb.disabled = !!mine?.ready;
     sb.innerHTML = '<i></i><b></b><small></small>';
-    sb.children[0].textContent = H.sigil; sb.children[1].textContent = H[L]; sb.children[2].textContent = `${t('sorting_done')} ${paren('↻')}`;
+    sb.children[0].innerHTML = `<img alt="" src="img/crest/${sortedHouse}-s.webp">`; sb.children[1].textContent = H[L]; sb.children[2].textContent = `${t('sorting_done')} ${paren('↻')}`;
   } else { sb.className = 'primary small glow'; sb.textContent = t('sorting_open'); }
   sb.onclick = sortNow;
   $('house-pick').append(sb);
@@ -278,7 +281,7 @@ function renderWait() {
 }
 // 手機：全螢幕（Android 會藏起網址列；要在玩家按按鈕時呼叫才有效）
 const fullscreen = () => import('../../prototype/src/orient.mjs').then((o) => o.enterFullscreen());
-$('btn-leave').onclick = () => { closeStage(); conn?.close(); conn = null; state = null; history.replaceState(null, '', location.pathname + (params.has('dev') ? `?dev=${params.get('dev')}` : '')); show('s-menu'); };
+$('btn-leave').onclick = () => { closeStage(); closeSorting(); conn?.close(); conn = null; state = null; history.replaceState(null, '', location.pathname + (params.has('dev') ? `?dev=${params.get('dev')}` : '')); show('s-menu'); };
 
 // 手機：右上角的全螢幕按鈕。不在全螢幕時才出現；iPhone 不支援網頁全螢幕，就說明「加入主畫面」
 function setupFullscreen() {

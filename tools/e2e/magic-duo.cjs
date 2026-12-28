@@ -7,12 +7,12 @@ const t0 = Date.now(), log = (...a) => console.log(`${((Date.now() - t0) / 1000)
     const ctx = await b.newContext(i ? { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true } : { viewport: { width: 960, height: 540 } });
     await ctx.addInitScript(() => { try { localStorage.setItem('ml_tutorial_seen', '1'); } catch { /**/ } });
     const p = await ctx.newPage(); p.setDefaultTimeout(200000); p.on('pageerror', (e) => bad.push(`程式錯誤：${e.message}`));
-    await p.goto(`${BASE}?dev=duo${i}${Date.now() % 1e5}&gfx=0.15&nocheck`); await p.click('#age-ok'); if (i) await p.click('#home-skip', { timeout: 4000 }).catch(() => {}); return p;
+    await p.goto(`${BASE}?dev=duo${i}${Date.now() % 1e5}&gfx=0.15&nocheck&nointro`); await p.click('#age-ok'); if (i) await p.click('#home-skip', { timeout: 4000 }).catch(() => {}); return p;
   }));
   const [a, b] = P;
   await a.click('#btn-create'); await a.waitForFunction(() => /^[A-Z0-9]{4}$/.test(document.getElementById('room-code').textContent.trim()));
   await b.fill('#join-code', (await a.textContent('#room-code')).trim()); await b.click('#btn-join');
-  for (const [i, p] of P.entries()) for (let k = 0; k < 8; k++) { const c = p.locator('#panel .choice').nth(i); await c.waitFor({ timeout: 8000 }).catch(() => {}); if (!(await c.count())) break; await c.click(); await p.waitForTimeout(250); }
+  await Promise.all(P.map((p, i) => require('./rite.cjs')(p, i)));
   for (const p of P) { await p.waitForFunction(() => document.getElementById('panel').hidden); await p.waitForTimeout(500); if (!(await p.evaluate(() => document.getElementById('btn-ready').classList.contains('primary')))) await p.locator('#char-pick button:not([disabled])').first().click().catch(() => {}); await p.waitForFunction(() => document.getElementById('btn-ready').classList.contains('primary')); await p.click('#btn-ready'); await p.waitForTimeout(400); }
   await a.click('#btn-start'); await Promise.all(P.map((p) => p.waitForFunction(() => window.__ml && document.getElementById('loading').hidden))); log('兩個人都進遊戲了');
   await a.evaluate(() => window.__conn.request({ t: 'dev', segment: 'act1' })); for (const p of P) await p.waitForFunction(() => /^dorm_/.test(__w.zone() ?? '')); for (const p of P) await p.evaluate(() => { __w.hidden = () => true; }); await a.waitForTimeout(1500); // 進第一幕會被帶到宿舍：等到了再走

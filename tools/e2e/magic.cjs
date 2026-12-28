@@ -9,10 +9,10 @@ const t0 = Date.now(), log = (...a) => console.log(`${((Date.now() - t0) / 1000)
   const ctx = await b.newContext(phone ? { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 720 } });
   await ctx.addInitScript(() => { try { localStorage.setItem('ml_tutorial_seen', '1'); } catch { /**/ } });
   const p = await ctx.newPage(); p.setDefaultTimeout(60000); p.on('pageerror', (e) => bad.push(`程式錯誤：${e.message}`));
-  await p.goto(`${BASE}?dev=magic${Date.now() % 1e5}&gfx=${process.env.GFX || (SHOTS ? 1 : 0.3)}&nocheck`);
+  await p.goto(`${BASE}?dev=magic${Date.now() % 1e5}&gfx=${process.env.GFX || (SHOTS ? 1 : 0.3)}&nocheck&nointro`);
   await p.click('#age-ok'); if (phone) await p.click('#home-skip', { timeout: 4000 }).catch(() => {});
   await p.click('#btn-solo');
-  for (let i = 0; i < 8; i++) { const c = p.locator('#panel .choice').first(); await c.waitFor({ timeout: 15000 }).catch(() => {}); if (!(await c.count())) break; await c.click(); await p.waitForTimeout(150); }
+  await require('./rite.cjs')(p, 0);
   await p.waitForFunction(() => document.getElementById('btn-ready').classList.contains('primary')); await p.click('#btn-ready'); await p.waitForTimeout(500); await p.click('#btn-start');
   await p.waitForFunction(() => window.__ml && document.getElementById('loading').hidden, null, { timeout: 150000 }); log('進遊戲了');
   const clear = () => p.evaluate(async () => { for (let i = 0; i < 80 && !document.getElementById('dialog').hidden; i++) { dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true })); await new Promise((r) => setTimeout(r, 60)); } });

@@ -82,6 +82,8 @@ const SOUNDS = {
   // 小孩的啜泣（P31）：抽一口氣、哭兩聲往下掉的音
   sob: () => { noise({ dur: 0.25, vol: 0.05, type: 'bandpass', freq: 1800, q: 1.5, sweep: 1.6 }); for (let i = 0; i < 2; i++) { tone(620 - i * 40, { type: 'triangle', dur: 0.45, vol: 0.09, slide: 0.72, attack: 0.04, at: 0.35 + i * 0.55 }); tone(1240 - i * 80, { dur: 0.4, vol: 0.025, slide: 0.72, attack: 0.04, at: 0.35 + i * 0.55 }); } },
   meow: () => { tone(480, { type: 'triangle', dur: 0.28, vol: 0.07, slide: 1.7, attack: 0.05 }); tone(800, { type: 'triangle', dur: 0.5, vol: 0.06, slide: 0.55, at: 0.24 }); noise({ dur: 0.5, vol: 0.008, type: 'bandpass', freq: 1800, q: 3, at: 0.1 }); },
+  // 鐘塔的大鐘：一聲重擊，拖很長的餘音（幾個不太準的泛音，聽起來才像老鐘）
+  bell: () => { [[98, 5.5, 0.2], [196.6, 4.6, 0.13], [233.5, 3.6, 0.09], [294.8, 2.8, 0.06], [392.9, 2.2, 0.05], [587, 1.2, 0.025]].forEach(([f, d, v]) => tone(f, { dur: d, vol: v })); noise({ dur: 0.12, vol: 0.1, type: 'bandpass', freq: 1400, q: 2 }); },
   hum: () => { tone(110, { dur: 1.5, vol: 0.08, attack: 0.3 }); tone(165, { dur: 1.5, vol: 0.05, attack: 0.3 }); },
 };
 // ---------- 真的音檔（製作人之後補）：assets/audio/sfx/list.json 列出有哪些，有就用音檔、沒有就用上面合成的 ----------

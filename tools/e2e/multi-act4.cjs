@@ -2,13 +2,13 @@
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const mk = async (name) => { const p = await (await b.newContext({ viewport: { width: 1000, height: 600 } })).newPage(); p.setDefaultTimeout(400000); p.on('pageerror', (e) => console.log('ERR', name, e.message)); await p.goto(`http://localhost:8787/?dev=${name}`); await p.waitForTimeout(2500); await p.evaluate(() => localStorage.setItem('ml_tutorial_seen', '1')); if (await p.isVisible('#age-ok')) await p.click('#age-ok'); await p.waitForTimeout(2500); return p; };
+  const mk = async (name) => { const p = await (await b.newContext({ viewport: { width: 1000, height: 600 } })).newPage(); p.setDefaultTimeout(400000); p.on('pageerror', (e) => console.log('ERR', name, e.message)); await p.goto(`http://localhost:8787/?dev=${name}&nointro`); await p.waitForTimeout(2500); await p.evaluate(() => localStorage.setItem('ml_tutorial_seen', '1')); if (await p.isVisible('#age-ok')) await p.click('#age-ok'); await p.waitForTimeout(2500); return p; };
   const A = await mk('甲'), B = await mk('乙');
   await A.click('#btn-create'); await A.waitForTimeout(3000);
-  for (let i = 0; i < 8; i++) { await A.locator('.choice').nth(1).click(); await A.waitForTimeout(150); }
+  await require('./rite.cjs')(A, 1);
   const code = (await A.textContent('#room-code')).trim(); console.log('code', code);
   await B.fill('#join-code', code); await B.click('#btn-join'); await B.waitForTimeout(3000);
-  for (let i = 0; i < 8; i++) { await B.locator('.choice').nth(2).click(); await B.waitForTimeout(150); }
+  await require('./rite.cjs')(B, 2);
   await A.waitForTimeout(3000); await B.waitForTimeout(1000);
   console.log('chars', await A.evaluate(() => [...document.querySelectorAll('#char-pick button.on, #char-pick button.mine')].map((b) => b.textContent).join('|')));
   await A.click('#btn-ready'); await B.click('#btn-ready'); await A.waitForTimeout(1500);

@@ -5,6 +5,7 @@
 //   node tools/e2e/full-play.cjs 3        三人（電腦×2＋手機）
 //   node tools/e2e/full-play.cjs 4        四人（電腦×2、手機×2；其中一個用英文介面）
 // 結果：最後列出所有發現的問題（畫面超出、網頁錯誤、卡住、解不開）。截圖在 /tmp/claude-0/shots（或環境變數 SHOTS）。
+const rite = require('./rite.cjs');
 const { Player, sleep, issues, stamp, HOUSE_I, close } = require('./bot.cjs');
 const N = +(process.argv[2] || 1);
 // 失敗場：LOSE=1 → 一路玩到第四幕，然後照真人會輸的方式輸掉（守夜人是真的 AI、真的來抓），再按「從第四幕開頭重來」，確認大家都回到開頭。
@@ -60,14 +61,7 @@ const FROM = process.env.FROM || ''; // UNTIL=act2：進到那一段就停。FRO
       for (const p of P.slice(1)) { await p.type('#join-code', code); await p.tap('#btn-join'); await p.page.locator('#s-wait').waitFor({ state: 'visible' }); await sleep(800); }
     }
     for (const p of P) { // 分院鏡：每題選自己學院的那個答案（一個一個來，免得同時搶同一個角色）
-      await p.page.locator('.choice').first().waitFor({ state: 'visible', timeout: 30000 });
-      await p.checkLayout('分院鏡');
-      for (let i = 0; i < 30; i++) {
-        const n = await p.page.locator('#panel .choice').count();
-        if (!n) { if (i > 2 && !(await p.st().catch(() => null))?.panel) break; await sleep(500); continue; }
-        await p.tap(p.page.locator('#panel .choice').nth(HOUSE_I[p.house])); await sleep(450);
-      }
-      await p.page.waitForFunction(() => document.getElementById('panel').hidden, null, { timeout: 30000 });
+      await rite(p.page, HOUSE_I[p.house], { tap: (l) => p.tap(l), first: () => p.checkLayout('分院鏡') });
       // 選角色：點自己學院的角色卡
       const card = p.page.locator('#char-pick button').nth(['yuexi', 'vaughn', 'elora', 'cyril'].indexOf(p.char));
       await sleep(800); await p.tap(card); await sleep(800);
