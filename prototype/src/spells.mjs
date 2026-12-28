@@ -10,6 +10,17 @@ export const SPELLS = {
   candela: { id: 'candela', name: '召火咒', en: 'Candela', rune: '∨', hint: '畫一個 V 字',            hintEn: 'a V (point down)',      color: '#ff9a3c' },
   anima:   { id: 'anima',   name: '活化咒', en: 'Anima',   rune: '☆', hint: '一筆畫出五角星',         hintEn: 'a five-pointed star, in one stroke', color: '#7dffb0' },
   echo:    { id: 'echo',    name: '回聲咒', en: 'Echo',    rune: '∞', hint: '畫一個橫躺的 8',         hintEn: 'a figure eight lying down', color: '#8fb0c8' },
+  // 2026-12-28（第二次）製作人：咒語再多一點、玩法要讓人想不到
+  muta:    { id: 'muta',    name: '變形咒', en: 'Muta',    hint: '畫一個螺旋',                   hintEn: 'a spiral',                      color: '#e08cff' },
+  grandis: { id: 'grandis', name: '伸縮咒', en: 'Grandis', hint: '畫一個正方形',                 hintEn: 'a square',                      color: '#ffcf4a' },
+  tempus:  { id: 'tempus',  name: '凝時咒', en: 'Tempus',  hint: '一筆畫出沙漏',                 hintEn: 'an hourglass, in one stroke',   color: '#6fe0ff' },
+  vox:     { id: 'vox',     name: '開口咒', en: 'Vox',     hint: '畫一個 W',                     hintEn: 'a W',                           color: '#ff9fb8' },
+  permuto: { id: 'permuto', name: '換位咒', en: 'Permuto', hint: '畫一個 S',                     hintEn: 'an S',                          color: '#a8ff6a' },
+  retro:   { id: 'retro',   name: '歸位咒', en: 'Retro',   hint: '一筆畫出房子（牆、屋頂、牆、地板）', hintEn: 'a house: wall, roof, wall, floor', color: '#d8c8a0' },
+  // 沒有教的三種：魔杖視窗只有線索，自己畫出來才會知道
+  amor:  { id: 'amor',  name: '傾心咒', en: 'Amor',  hint: '畫一顆愛心', hintEn: 'a heart',  color: '#ff6f9f', secret: true, clue: '課桌上刻得最多的圖案，旁邊總是有兩個名字。',       clueEn: 'The shape carved most often into school desks, always beside two names.' },
+  felis: { id: 'felis', name: '喚貓咒', en: 'Felis', hint: '畫一條魚',   hintEn: 'a fish',   color: '#c8d4ff', secret: true, clue: '圖書館的貓只看得懂一個字。那個字有尾巴。',       clueEn: 'The library cat can read only one word. The word has a tail.' },
+  regis: { id: 'regis', name: '加冕咒', en: 'Regis', hint: '畫一頂王冠', hintEn: 'a crown',  color: '#ffe680', secret: true, clue: '每一幅校長畫像的頭上，都有人用指甲偷偷補過一筆。', clueEn: 'On every headmaster’s portrait, someone has scratched the same thing above the head.' },
 };
 
 // ---------- $1 Unistroke Recognizer（精簡版） ----------
@@ -83,12 +94,31 @@ const star = Array.from({ length: 6 }, (_, i) => { const a = -Math.PI / 2 + (i *
 for (let k = 0; k < 5; k++) { const c = Array.from({ length: 6 }, (_, i) => star[(k + i) % 5]); RAW.push(['anima', poly(c)], ['anima', poly([...c].reverse())]); }
 const eight = (start, dir) => Array.from({ length: 65 }, (_, i) => { const a = start + dir * (i / 64) * Math.PI * 2; return { x: Math.cos(a) * 1.4, y: Math.sin(2 * a) * 0.6 }; });
 for (const s of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) RAW.push(['echo', eight(s, 1)], ['echo', eight(s, -1)]);
+const rot = (cs, k) => { const o = cs.slice(0, -1), c = [...o.slice(k), ...o.slice(0, k)]; return [...c, c[0]]; }; // 封閉的圖形：從第 k 個角起筆
+const both = (id, pts) => RAW.push([id, pts], [id, [...pts].reverse()]);
+const curve = (fn, n = 64) => Array.from({ length: n + 1 }, (_, i) => { const [x, y] = fn(i / n); return { x, y }; });
+for (const n of [1.6, 1.95, 2.3, 2.65, 3, 3.35, 3.7]) for (const d of [1, -1]) both('muta', curve((u) => { const a = d * u * n * Math.PI * 2, r = 0.1 + 0.9 * u; return [Math.cos(a) * r, Math.sin(a) * r]; }, 120));
+const square = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]], glass = [[-0.8, -1], [0.8, -1], [-0.8, 1], [0.8, 1], [-0.8, -1]], house = [[-0.8, 1], [-0.8, -0.2], [0, -1], [0.8, -0.2], [0.8, 1], [-0.8, 1]];
+const crown = [[-1, 0.6], [-1, -0.6], [-0.45, 0.05], [0, -0.8], [0.45, 0.05], [1, -0.6], [1, 0.6], [-1, 0.6]], fish = [[1, -0.5], [0.2, 0.25], [-0.5, 0.5], [-1, 0], [-0.5, -0.5], [0.2, -0.25], [1, 0.5], [1, -0.5]];
+for (const [id, c] of [['grandis', square], ['tempus', glass], ['retro', house], ['regis', crown], ['felis', fish]]) for (let k = 0; k < c.length - 1; k++) both(id, poly(rot(c, k), 12));
+both('vox', poly([[-1, -0.7], [-0.5, 0.7], [0, -0.7], [0.5, 0.7], [1, -0.7]], 16));
+for (const m of [1, -1]) both('permuto', curve((u) => [m * Math.sin(u * Math.PI * 2) * 0.6, u * 2 - 1]));
+for (const s of [0, 0.25, 0.5, 0.75]) both('amor', curve((u) => { const a = (u + s) * Math.PI * 2; return [Math.sin(a) ** 3 * 1.05, -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16]; }));
+both('felis', curve((u) => { const q = (u * 2 - 1) * 1.55; return [1 - q * q * 1.05, (q ** 3 - q * 1.25) * 0.62]; })); // 尾巴沒有收起來的魚
 const TEMPLATES = RAW.map(([id, pts]) => ({ id, pts: normalize(pts) }));
 // 8 字從中間的交叉點起筆時，起點就在正中央，「轉正」的方向會隨機亂跳：這種筆畫不轉，直接跟沒轉過的範本比
 const UPRIGHT = [Math.PI / 2, -Math.PI / 2].flatMap((s) => [1, -1].map((d) => ({ id: 'echo', pts: scaleTranslate(resample(eight(s, d))) })));
 function startsAtCentre(points) {
   const r = resample(points), c = centroid(r), xs = r.map((q) => q.x), ys = r.map((q) => q.y);
   return Math.hypot(c.x - r[0].x, c.y - r[0].y) < 0.2 * Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+}
+
+/** 繞著中心一直往同一個方向轉了幾圈；半途換方向的不算 */
+function turns(points) {
+  const r = resample(points), xs = r.map((q) => q.x), ys = r.map((q) => q.y), cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+  let sum = 0, back = 0;
+  for (let i = 1; i < r.length; i++) { let d = Math.atan2(r[i].y - cy, r[i].x - cx) - Math.atan2(r[i - 1].y - cy, r[i - 1].x - cx); d = Math.atan2(Math.sin(d), Math.cos(d)); sum += d; back += Math.abs(d); }
+  return Math.abs(sum) > back * 0.8 ? Math.abs(sum) / (Math.PI * 2) : 0;
 }
 
 /** 回傳 { id, score }；畫得太短或太不像就回傳 null */
@@ -102,7 +132,7 @@ export function recognize(points) {
   for (const t of TEMPLATES) { const d = distAtBest(p, t.pts); if (d < bestD) { bestD = d; best = t.id; } }
   if (startsAtCentre(points)) { const q = scaleTranslate(resample(points)); for (const t of UPRIGHT) { const d = distAtBest(q, t.pts); if (d < bestD) { bestD = d; best = t.id; } } }
   const score = 1 - bestD / (0.5 * Math.sqrt(2 * SIZE * SIZE));
-  if (score < 0.78) return null;
+  if (score < 0.78) return turns(points) >= 1.45 ? { id: 'muta', score: 0.78 } : null; // 圈數多的螺旋：每個人轉的圈數都不一樣，跟範本對不上時看總共轉了幾圈
   if (best === 'peak') { // 尖端（中間最高或最低的地方）比兩頭高 → 漂浮；比兩頭低 → 召火
     const ends = (ys[0] + ys.at(-1)) / 2, up = ends - Math.min(...ys), down = Math.max(...ys) - ends;
     return { id: up > down ? 'levis' : 'candela', score };

@@ -11,6 +11,7 @@
   - 第四幕最慢的一格（同一台測試機、同時量）：線上版 893 → 新版 136 毫秒。
   - 找到並修好：第二幕長廊走完 8 趟門不開（**線上版還有**，修正是提交 `744bbe5`，可以單獨上線）。
   - 新的測試：`tools/e2e/magic.cjs`（咒語、彩蛋，加 `phone` 測手機）、`tools/e2e/magic-duo.cjs`（兩人同步）。
+  - **第二批（同一天）**：咒語 7 → 16 種、彩蛋 18 → 93 個、對自己／鏡子／隊友施咒、連招、湊在一起、傳聲咒唸咒、「找到的秘密」頁；魔杖視窗改成左右兩欄。資料在 `game/src/data/magic.mjs`，效果在 `game/src/logic/magic.mjs`，測試 `tools/e2e/magic-tricks.cjs [people|things|combos|pairs|rest]`。
   - 下一步：等製作人看過截圖、說可以，才合併進 `main`（一合併就會上線）。
 
 

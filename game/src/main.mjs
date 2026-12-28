@@ -393,7 +393,7 @@ $('chat-input').onkeydown = async (e) => {
   const text = e.target.value.trim(); if (!text) { e.target.blur(); return; }
   e.target.value = '';
   const r = await conn.request({ t: 'chat', text });
-  if (r.t === 'error') toast(errText(r.error));
+  if (r.t === 'error') toast(errText(r.error)); else game?.chant(text);
 };
 addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !$('hud').hidden && document.activeElement?.tagName !== 'INPUT' && $('panel').hidden && $('dialog').hidden) { document.exitPointerLock?.(); $('chat-input').focus(); }

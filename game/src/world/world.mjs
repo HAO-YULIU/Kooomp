@@ -263,7 +263,8 @@ export function createWorld(canvas, lang = 'zh') {
       for (const p of people) if (!avatars.has(p.key)) { const a = makeAvatar(p.label, p.char); a.visible = false; scene.add(a); avatars.set(p.key, a); }
       for (const [k, a] of avatars) if (!keys.has(k)) { scene.remove(a); avatars.delete(k); }
     },
-    placeAvatar(key, x, z, yaw, visible = true) { const a = avatars.get(key); if (!a) return; a.position.set(x, 0, z); a.rotation.y = yaw; a.visible = visible; },
+    placeAvatar(key, x, z, yaw, visible = true) { const a = avatars.get(key); if (!a) return; a.position.set(x, a.userData.lift ?? 0, z); a.rotation.y = yaw + (a.userData.spin ?? 0); a.visible = visible; },
+    avatars: () => avatars, setEye(dy) { controls.state.eye = dy; }, // 魔杖：對隊友、對自己施咒（飄起來、變大變小、轉圈）
     addMark(kind, p) {
       const color = MARK_COLOR[kind] ?? '#ffffff';
       const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.3, 3, 12, 1, true),
@@ -366,7 +367,7 @@ export function createWorld(canvas, lang = 'zh') {
       for (const [uid, p] of peers) {
         const a = avatars.get(uid); if (!a) continue;
         a.visible = p.z === myZone; // 別的區域的隊友不畫（他們的詳細位置也不會傳過來）
-        a.position.set(p.shown[0], 0, p.shown[1]); a.rotation.y = p.yShown;
+        a.position.set(p.shown[0], a.userData.lift ?? 0, p.shown[1]); a.rotation.y = p.yShown + (a.userData.spin ?? 0);
         a.userData.char?.setMoving(Math.hypot(p.v[0], p.v[1]));
       }
       // 手機：小擺設（茶杯、瓶子、書…最長邊不到 0.5 公尺）離鏡頭 12 公尺以上就不畫，每 0.25 秒檢查一次（2026-11-03：宿舍、典禮廳每一格要畫的東西太多）

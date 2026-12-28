@@ -11,7 +11,7 @@ import { ACT4 } from '../data/puzzles/ch1.mjs';
 
 export const CHARS = { yuexi: 'grimoire', vaughn: 'belmont', elora: 'eldrin', cyril: 'ouroboros' };
 const MARKS = ['here', 'danger', 'help'];
-const SPELLS = ['lumen', 'revela', 'expel', 'levis', 'candela', 'anima', 'echo'];
+const SPELLS = ['lumen', 'revela', 'expel', 'levis', 'candela', 'anima', 'echo', 'muta', 'grandis', 'tempus', 'vox', 'permuto', 'retro', 'amor', 'felis', 'regis'];
 const nums3 = (a) => (Array.isArray(a) && a.length === 3 && a.every((v) => Number.isFinite(v) && Math.abs(v) < 1000) ? a : null);
 const MAX = { solo: 1, multi: 4 };
 const WRONG_COOLDOWN = 3000; // 答錯後同一題要等多久（毫秒）
@@ -239,7 +239,8 @@ export class Room extends DurableObject {
       case 'magic': {
         const p = nums3(msg.p), d = nums3(msg.d);
         if (!SPELLS.includes(msg.s) || !p || !d || !this.allow(uid, 'magic', 3)) return;
-        this.broadcast({ t: 'magic', uid, s: msg.s, z: me.zone, p, d, ...(msg.o ? { o: String(msg.o).slice(0, 24) } : {}) }, (u) => u !== uid && r.members[u]?.zone === me.zone);
+        const to = typeof msg.to === 'string' && (r.members[msg.to] || /^ai:[a-z]{1,16}$/.test(msg.to)) ? msg.to : null; // 對隊友、電腦同伴、自己施咒
+        this.broadcast({ t: 'magic', uid, s: msg.s, z: me.zone, p, d, ...(msg.o ? { o: String(msg.o).slice(0, 24) } : {}), ...(to ? { to } : {}), ...(Number.isInteger(msg.k) && msg.k >= 0 && msg.k < 100 ? { k: msg.k } : {}) }, (u) => u !== uid && r.members[u]?.zone === me.zone);
         return;
       }
       case 'lift': {

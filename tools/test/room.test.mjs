@@ -125,6 +125,12 @@ test('多人：加入、選角色、準備、開始、同步、聊天、作答',
   const spell = await b.wait((m) => m.t === 'magic');
   assert.deepEqual(spell, { t: 'magic', uid: a.uid, s: 'levis', z: 'library', p: [1, 1.6, 2], d: [0, 0, -1], o: 'teapot' });
   assert.equal(a.count((m) => m.t === 'magic'), 0, '自己不用再收到一次');
+  // 對隊友施咒（to）、變成什麼（k）：to 一定要是房間裡的人或電腦同伴，k 只能是小的整數
+  await sleep(400); a.send({ t: 'magic', s: 'muta', z: 'library', p: [1, 1.6, 2], d: [0, 0, -1], to: b.uid, k: 3 });
+  const onYou = await b.wait((m) => m.t === 'magic'); assert.equal(onYou.to, b.uid); assert.equal(onYou.k, 3);
+  await sleep(400); a.send({ t: 'magic', s: 'regis', z: 'library', p: [1, 1.6, 2], d: [0, 0, -1], to: '陌生人', k: 1e9 });
+  const odd = await b.wait((m) => m.t === 'magic'); assert.equal(odd.to, undefined); assert.equal(odd.k, undefined);
+  await sleep(400);
   a.send({ t: 'lift', o: 'teapot', z: 'library', p: [1, 2, 3] });
   assert.deepEqual((await b.wait((m) => m.t === 'lift')).p, [1, 2, 3]);
   await sleep(1100);

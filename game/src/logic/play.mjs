@@ -91,7 +91,7 @@ export function startPlay({ conn, getState, myUid, toast, dev, devUser }) {
   const scares = createScares(world.scene, world.world.colliders); // 一次性的驚嚇演出（碼頭、星盤廳、創辦人的房間）
   if (dev) { window.__scares = scares; window.__conn = conn; window.__S = S; } // 本機測試用
   // 魔杖的咒語、可以移動的東西、彩蛋（跟主線謎題無關）
-  const magic = createMagic({ world, send: (m) => conn.send(m), lang: getLang(), line: spellLine, onSecret: (n, all, fresh) => { if (fresh) { sfx('chime', 4); toast(t('secret_found', { n, all })); } } });
+  const magic = createMagic({ world, send: (m) => conn.send(m), lang: getLang(), line: spellLine, myUid, nameOf: (key) => (key.startsWith('ai:') ? CHARS[key.slice(3)]?.[getLang()] : S().members.find((m) => m.uid === key)?.name) ?? '', onRune: (id) => { sfx('solved'); toast(t('rune_found', { name: getLang() === 'en' ? SPELLS[id].en : SPELLS[id].name })); }, onSecret: (n, all, fresh) => { if (fresh) { sfx('chime', 4); toast(t('secret_found', { n, all })); } } });
   const mirrors = createMirrors(world.scene); // 交誼廳的古鏡（哈氣浮出反字）
   // 第一章的最後一幕（尾聲講完）：宿舍的燈突然全滅，自己房間的古鏡起霧、從裡面寫出一行字；講完才出現「第一章完」
   let inFinale = false;
@@ -216,16 +216,24 @@ export function startPlay({ conn, getState, myUid, toast, dev, devUser }) {
     if (panelOpen() || talking()) return;
     if (segment === 'act4' && act4.canRepel()) { staffCast('#ffd27a'); return act4.repel(); } // 貝爾蒙特：擊退守夜人
     if (magic.holding) { sfx('whoosh'); return magic.drop(); } // 漂浮咒：再按一次放下
-    openWand((spell) => {
-      staffCast(SPELLS[spell].color); // 法杖往前一揮、杖頭發光
-      const r = magic.cast(spell);
-      const tg = spell === 'lumen' && world.target((x) => x.id === 'lock_eldrin');
-      if (tg) { revealed.add('lock_eldrin'); return toast(t('revealed')); }
-      if (r.secret) return;
-      if (r.dark) return toast(t('spell_dark'));
-      if (spell === 'levis' && r.ok) return toast(t(document.body.classList.contains('touch') ? 'levis_hold_touch' : 'levis_hold'));
-      if (spell === 'lumen') toast(t('wand_nothing')); else if (spell === 'candela') toast(t('spell_candela')); else if (!r.ok) toast(t('spell_nothing'));
-    }, { found: magic.found.size, total: magic.total });
+    openWand(castSpell, { found: magic.found, total: magic.total, runes: magic.runes });
+  }
+  // 施一個咒語（畫出來的、說出來的都走這裡）
+  function castSpell(spell) {
+    staffCast(SPELLS[spell].color); // 法杖往前一揮、杖頭發光
+    const learned = magic.learn(spell), r = magic.cast(spell);
+    const tg = spell === 'lumen' && world.target((x) => x.id === 'lock_eldrin');
+    if (tg) { revealed.add('lock_eldrin'); return toast(t('revealed')); }
+    if (r.secret || learned || r.done) return;
+    if (r.dark) return toast(t('spell_dark'));
+    if (spell === 'levis' && r.ok) return toast(t(document.body.classList.contains('touch') ? 'levis_hold_touch' : 'levis_hold'));
+    if (spell === 'lumen') toast(t('wand_nothing')); else if (spell === 'candela') toast(t('spell_candela')); else if (!r.ok) toast(t('spell_nothing'));
+  }
+  // 在傳聲咒打出咒語的名字：不用畫也會施出來（手上飄著東西時先放下）
+  function chant(text) {
+    if (panelOpen() || talking() || inFinale) return;
+    const spell = magic.hear(text, me()?.name); if (!spell) return;
+    if (magic.holding) magic.drop(); castSpell(spell);
   }
 
   // ---- 筆記本 ----
@@ -349,7 +357,7 @@ export function startPlay({ conn, getState, myUid, toast, dev, devUser }) {
     world, sender, receiver, onState, onSolved,
     onCorridor: (msg) => act2.onCorridor(msg),
     onVote: (msg) => act2.onVote(msg),
-    onMagic: (msg) => magic.onMessage(msg),
+    onMagic: (msg) => magic.onMessage(msg), chant,
     onAct4: (msg) => act4.onMessage(msg),
     zoneName: (z) => L(ROOMS.find((r) => r.id === z)?.name) || z,
     setNotes(n) { Object.assign(notes, n); },
