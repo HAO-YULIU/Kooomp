@@ -37,6 +37,7 @@
 
 - `claude/modest-cori-cm7t1a`（2026-12-28，製作人交代）：①分學院儀式重做成整個畫面的儀式；②開場動畫。③四學院新徽章。**製作人 12/28 看過試看版、說可以，已進 main、上線。**
   - 分院：`game/src/ui/sorting.mjs`（畫面）、`game/src/logic/sorting.mjs`（算分）、台詞在 `story-ch1.mjs` 的 `SORTING_REPLY`／`SORTING_VERDICT`。開場：`game/src/ui/intro.mjs`、字幕 `game/src/data/intro.mjs`。兩個都用 `game/src/ui/plate.mjs` 把事先算好的圖（環境光、火光、遠近三張）疊成會動的畫面；圖在 `game/img/scene/`、徽章在 `game/img/crest/`（大 `名.webp`、旗子用 `-m`、小的 `-s`）。
+  - 上線：12/29 07:17（台灣時間）版本 `5054981d-b659-4285-a84d-6724a257b9d2`；要退回上一版用 `2ee4466f-f093-4484-8388-1d93a139c418`。推上 `main` 的自動部署這次有成功（12/24、12/28 都失敗過），推完先用 `wrangler deployments list` 看有沒有自己跑，沒有才手動部署。
   - 網址加 `nointro` 不播開場（測試用）。自動測試做分院一律用 `tools/e2e/rite.cjs`；單元測試 `tools/test/sorting.test.mjs`。
   - 遊戲場景：大廳、宴會廳的學院旗換成織錦旗加新徽章，宿舍壁爐上方也有（`scene.mjs` 的 `houseFlag`、`crestPlate`）。順便修掉：遠景的塔從分院大廳的地板穿出來（線上版也有）。
   - 布置房間時出錯會記在 `globalThis.__artErrors`（以前會默默少掉一整間的擺設），`tools/e2e/magic.cjs` 會檢查。
