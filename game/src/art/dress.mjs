@@ -11,7 +11,7 @@ import { placeProp, variant } from './models.mjs';
 let G = null; // 這個房間的擺設放在哪
 // 有製作人給的模型就用模型：(x, z)＝靠牆那一點，往前 D/2 擺在中間；回傳 true＝擺好了
 const prop = (name, x, z, ry, w, h, d, y = 0) => placeProp(G, name, x + Math.sin(ry) * d / 2, y, z + Math.cos(ry) * d / 2, ry, [w, h, d]);
-let L = null; // scene.mjs 給的工具：{ Kit, MAT, std, glow, candles, bookshelf, armchair, banner, P }
+let L = null; // scene.mjs 給的工具：{ Kit, MAT, std, glow, candles, bookshelf, armchair, P }
 const rnd = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
 // ---------- 畫像、風景畫（程式畫的，幾種輪流用） ----------

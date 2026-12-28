@@ -9,7 +9,7 @@ import { sfx, setAmbience, setMusic, buzz } from '../art/sfx.mjs';
 const KEY = 'ml_intro';
 export const introSeen = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return true; } };
 const seen = () => { try { localStorage.setItem(KEY, '1'); } catch { /* 無痕 */ } };
-const SEAL = [0.501, 0.551], WIDE_GLASS = [0.4518, 0.401, 0.5479, 0.6757], FACE = [0.505, 0.405]; // 圖上的位置：封蠟、大廳遠景的鏡面、守夜人的臉
+const SEAL = [0.501, 0.551], WIDE_GLASS = [0.4518, 0.401, 0.5479, 0.6757], FACE = [0.508, 0.432]; // 圖上的位置：封蠟、大廳遠景的鏡面、守夜人的臉
 const NAMES = ['letter', 'lake', 'tower', 'wide', 'north'];
 export const preloadIntro = () => Promise.all(NAMES.map(loadPlate));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

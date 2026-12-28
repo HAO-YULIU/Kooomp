@@ -14,7 +14,7 @@ const t0 = Date.now(), log = (...a) => console.log(`${((Date.now() - t0) / 1000)
   await p.click('#btn-solo');
   await require('./rite.cjs')(p, 0);
   await p.waitForFunction(() => document.getElementById('btn-ready').classList.contains('primary')); await p.click('#btn-ready'); await p.waitForTimeout(500); await p.click('#btn-start');
-  await p.waitForFunction(() => window.__ml && document.getElementById('loading').hidden, null, { timeout: 150000 }); log('進遊戲了');
+  await p.waitForFunction(() => window.__ml && document.getElementById('loading').hidden, null, { timeout: 150000 }); log('進遊戲了'); for (const m of await p.evaluate(() => globalThis.__artErrors ?? [])) bad.push(`場景美術出錯：${m}`); // 平常只印警告（畫面會默默少東西），測試時要當成錯
   const clear = () => p.evaluate(async () => { for (let i = 0; i < 80 && !document.getElementById('dialog').hidden; i++) { dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true })); await new Promise((r) => setTimeout(r, 60)); } });
   const shot = async (n) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: `${SHOTS}/${n}.jpg`, quality: 85, type: 'jpeg' }); };
   // 站到東西前面看著它（只有測試用傳送；玩家是自己走）

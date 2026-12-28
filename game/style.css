@@ -611,4 +611,4 @@ html[lang="en"] .rite-glass span { animation-delay: calc(var(--i) * 90ms); }
 @keyframes title-in { from { opacity: 0; letter-spacing: .5em; filter: blur(16px); } }
 #btn-intro { display: block; margin: 4px auto 0; }
 @media (prefers-reduced-motion: reduce) { #rite *, #intro * { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; } .intro-cap.eaten span { animation: ink .01s forwards; } }
-.crest-icon { width: 1.75em; height: 1.75em; vertical-align: -.55em; margin-inline-end: .35em; }
+.crest-icon, .chars button .crest-icon { width: 1.75em; height: 1.75em; vertical-align: -.55em; margin: 0 .35em 0 0; display: inline-block; aspect-ratio: 1; background: none; object-fit: contain; }

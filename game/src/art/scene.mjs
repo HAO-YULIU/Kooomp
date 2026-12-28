@@ -208,15 +208,31 @@ function barrel(k, group, x, z, y = 0) { if (!placeProp(group, 'barrel', x, y, z
 function telescope(k, group, x, z, ry) { if (!placeProp(group, 'telescope', x, 0, z, ry + Math.PI / 2, [1.3, 1.5, 0.6])) P.telescope(k, x, z, ry); }
 // 木箱：有製作人給的模型就用模型（open＝打開的那個）
 function crate(k, group, x, z, s = 0.6, y = 0, ry = 0, open = false) { if (!placeProp(group, open ? 'crate_open' : 'crate', x, y, z, ry, [s, s, s])) P.crate(k, x, z, s, y, ry); }
-// 學院徽章：掛在旗子上半部的金屬圓牌（圖跟分院儀式同一套；同一個學院共用一張貼圖）
-const crestMat = {};
+// 學院徽章：煙囪上的金屬圓牌（顏色壓暗：火爐旁的燈很近，不壓會過白；圖跟分院儀式同一套；同一個學院共用一張貼圖）
+const crestMat = {}, flagMat = {};
 function crestPlate(group, h, x, y, z, ry, size) {
-  const m = (crestMat[h] ??= (() => { const map = new THREE.TextureLoader().load(`img/crest/${h}-m.webp`); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; return new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, roughness: 0.55, metalness: 0.15, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.12 }); })());
+  const m = (crestMat[h] ??= (() => { const map = new THREE.TextureLoader().load(`img/crest/${h}-m.webp`); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; return new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, color: '#6c6762', roughness: 0.6, metalness: 0.1 }); })());
   const o = new THREE.Mesh(new THREE.PlaneGeometry(size, size), m); o.position.set(x + Math.sin(ry) * 0.035, y, z + Math.cos(ry) * 0.035); o.rotation.y = ry; o.name = `crest_${h}`; group.add(o);
 }
-function banner(kit, color, x, y, z, ry, w = 1.2, h = 3) {
-  kit.box(w, h, 0.03, MAT.cloth(color), x, y, z, ry);
-  kit.box(w + 0.2, 0.06, 0.06, MAT.brass(), x, y + h / 2 + 0.03, z, ry);
+// 學院旗的布面：深色錦緞、金邊、燕尾下襬、中間是徽章（畫一次，四個地方共用）
+function flagTexture(h) {
+  const W = 320, H = 880, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), gold = '#a8843e';
+  const shape = (d) => { g.beginPath(); g.moveTo(d, d * 0.5); g.lineTo(W - d, d * 0.5); g.lineTo(W - d, H - d * 1.6); g.lineTo(W / 2, H - 120 - d * 1.1); g.lineTo(d, H - d * 1.6); g.closePath(); };
+  shape(2); g.fillStyle = HOUSE[h].wall; g.fill(); g.save(); g.clip();
+  g.strokeStyle = 'rgba(255,240,205,.07)'; g.lineWidth = 2; // 錦緞的暗紋
+  for (let y = -20; y < H; y += 56) for (let x = (y / 56) % 2 ? 0 : 32; x < W + 40; x += 64) { g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 24, y + 28, x, y + 56); g.quadraticCurveTo(x - 24, y + 28, x, y); g.moveTo(x - 9, y + 28); g.arc(x, y + 28, 9, Math.PI, Math.PI * 3); g.stroke(); }
+  for (let x = 0; x < W; x++) { const v = Math.sin(x * 0.052 + 1) * 0.6 + Math.sin(x * 0.121) * 0.4; g.fillStyle = v > 0 ? `rgba(255,235,200,${(v * 0.09).toFixed(3)})` : `rgba(0,0,0,${(-v * 0.3).toFixed(3)})`; g.fillRect(x, 0, 1, H); } // 皺褶
+  const dirt = g.createLinearGradient(0, 0, 0, H); dirt.addColorStop(0, 'rgba(0,0,0,.35)'); dirt.addColorStop(0.2, 'rgba(0,0,0,0)'); dirt.addColorStop(0.7, 'rgba(0,0,0,.1)'); dirt.addColorStop(1, 'rgba(6,3,2,.6)'); g.fillStyle = dirt; g.fillRect(0, 0, W, H);
+  g.restore(); g.strokeStyle = gold; g.lineWidth = 9; shape(12); g.stroke(); g.lineWidth = 2.5; shape(25); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const im = new Image(); im.onload = () => { const s = 272; g.save(); g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 22; g.shadowOffsetY = 10; g.drawImage(im, (W - s) / 2, 190, s, s); g.restore(); t.needsUpdate = true; }; im.src = `img/crest/${h}-m.webp`;
+  return t;
+}
+function houseFlag(kit, group, h, x, y, z, ry, w, ht) { // 掛在橫桿上的旗子，布面微微起伏
+  const m = (flagMat[h] ??= new THREE.MeshStandardMaterial({ map: flagTexture(h), alphaTest: 0.5, roughness: 0.92, side: THREE.DoubleSide }));
+  const geo = new THREE.PlaneGeometry(w, ht, 14, 8), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / w, v = 0.5 - p.getY(i) / ht; p.setZ(i, 0.09 + Math.sin(u * 15 + 1) * 0.05 * (0.4 + v) + v * v * 0.05); } geo.computeVertexNormals();
+  const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry; o.name = `flag_${h}`; group.add(o);
+  kit.box(w + 0.3, 0.07, 0.07, MAT.brass(), x + Math.sin(ry) * 0.08, y + ht / 2, z + Math.cos(ry) * 0.08, ry);
 }
 function fireplace(kit, x, z, ry) { // 背靠牆，ry＝面向
   const s = Math.sin(ry), c = Math.cos(ry), at = (dx, dz) => [x + dx * c + dz * s, z - dx * s + dz * c];
@@ -284,11 +300,11 @@ const ROOM_DECOR = {
     const gate = new THREE.PointLight('#ff9a50', 14, 16, 1.4); gate.position.set(0, 2.6, 142); gate.userData.prologue = true; group.add(gate); // 城門的火光：讓玩家一眼看到要往哪走（不投影）
     // 遠方的城堡：大廳後面往北一片黑色的塔，最高的是鐘塔；窗戶有一點光
     const far = new Kit(), dark = std('castle', { color: '#0d0e14', roughness: 1 }), win = glow('farWin', '#ffcf8a', 0.7);
-    const towers = [[-18, 105, 6, 34], [18, 108, 7, 30], [-30, 120, 5, 24], [30, 118, 5, 26], [0, 92, 5, 52], [-9, 98, 9, 26], [10, 96, 9, 28]];
-    for (const [x, z, w, h] of towers) {
-      far.box(w, h, w, dark, x, h / 2, z);
+    const towers = [[-18, 105, 6, 34, 14.6], [18, 108, 7, 30], [-30, 120, 5, 24, 14.6], [30, 118, 5, 26], [0, 92, 5, 52], [-9, 97, 9, 26], [10, 96, 9, 28]]; // 最後一個數字：從多高開始（典禮廳正上方的兩座只畫屋頂以上，才不會插進房間裡）
+    for (const [x, z, w, h, y0 = 0] of towers) {
+      far.box(w, h - y0, w, dark, x, (h + y0) / 2, z);
       far.add(new THREE.ConeGeometry(w * 0.75, w * 1.2, 4), dark, x, h + w * 0.6, z, Math.PI / 4);
-      for (let i = 0; i < 4; i++) far.box(0.6, 1.1, 0.1, win, x + (i % 2 ? 1 : -1) * w * 0.22, h * (0.45 + i * 0.12), z + w / 2 + 0.06);
+      for (let i = 0; i < 4; i++) if (h * (0.45 + i * 0.12) > y0 + 0.6) far.box(0.6, 1.1, 0.1, win, x + (i % 2 ? 1 : -1) * w * 0.22, h * (0.45 + i * 0.12), z + w / 2 + 0.06);
     }
     far.cyl(2.2, 2.2, 0.3, glow('clock', '#d8d0b0', 0.5), 0, 46, 94.6, 24); // 鐘塔的鐘面
     far.build(group);
@@ -305,7 +321,7 @@ const ROOM_DECOR = {
     placeProp(group, 'banners', 0, 0, 110.6, 0, [4.6, 3.2, 0.5]); // 製作人給的四面旗（大廳盡頭，有模型才有）
     // 四個學院的旗子
     const hs = ['eldrin', 'grimoire', 'belmont', 'ouroboros'];
-    hs.forEach((h, i) => { const at = [i < 2 ? -9.75 : 9.75, 116 + (i % 2) * 14, i < 2 ? Math.PI / 2 : -Math.PI / 2]; banner(k, HOUSE[h].banner, at[0], 8, at[1], at[2], 1.6, 5); crestPlate(group, h, at[0], 8.7, at[1], at[2], 1.5); });
+    hs.forEach((h, i) => { const at = [i < 2 ? -9.75 : 9.75, 116 + (i % 2) * 14, i < 2 ? Math.PI / 2 : -Math.PI / 2]; houseFlag(k, group, h, at[0], 7.4, at[1], at[2], 2, 5.5); });
     // 吊燈（一圈蠟燭）
     const ch = placeProp(group, 'chandelier', cx, 7.2, 126, 0, [4.6, 7.8, 4.6]);
     if (ch) candles(group, chandelierFlames(cx, 7.2, 126, ch), { h: 0.02, r: 0.03 });
@@ -323,8 +339,8 @@ const ROOM_DECOR = {
     const k = new Kit();
     // 西牆高高的窗戶
     for (let z = 106; z <= 144; z += 6) { k.box(0.06, 5, 1.8, MAT.glass(), r.x[0] + 0.2, 6.5, z); k.box(0.12, 5.2, 0.1, MAT.iron(), r.x[0] + 0.24, 6.5, z); k.box(0.12, 0.1, 2, MAT.iron(), r.x[0] + 0.24, 6.5, z); }
-    // 北牆：四個學院的旗子，對著四張長桌
-    ['eldrin', 'grimoire', 'belmont', 'ouroboros'].forEach((h, i) => { banner(k, HOUSE[h].banner, -30 + i * 5.5, 8, r.z[0] + 0.25, 0, 2, 5.5); crestPlate(group, h, -30 + i * 5.5, 8.8, r.z[0] + 0.25, 0, 1.9); });
+    // 北牆：四個學院的旗子，掛在玫瑰窗兩邊（才不會被窗戶擋住）
+    ['eldrin', 'grimoire', 'belmont', 'ouroboros'].forEach((h, i) => houseFlag(k, group, h, -22 + [-9.8, -6.2, 6.2, 9.8][i], 7.6, r.z[0] + 0.1, 0, 2, 5.5));
     // 教師席的高台
     k.box(14, 0.4, 5, MAT.wood(), -22, 0.2, 105.5);
     if (placeProp(group, 'table', -22, 0.4, 105.8, 0, [11, 0.8, 1.2])) for (let i = 0; i < 7; i++) placeProp(group, 'chair', -27.4 + i * 1.8, 0.4, 104.6, 0, [0.6, 1.5, 0.6]); // 教師席（有模型才有）
@@ -369,15 +385,15 @@ for (const h of ['eldrin', 'grimoire', 'belmont', 'ouroboros']) {
     // 火爐：艾爾德林、格里莫瓦在北牆中間；貝爾蒙特、烏洛波斯在南牆中間
     const north = h === 'eldrin' || h === 'grimoire';
     const fz = north ? r.z[0] + 0.45 : r.z[1] - 0.45, fry = north ? 0 : Math.PI;
-    if (placeProp(group, 'fireplace', cx, 0, fz + (north ? 0.05 : -0.05), fry, [2.6, 1.5, 0.85])) { const ch = r.h - 1.48; k.box(1.5, ch, 0.45, std('chimneyStone', { map: T.tile(T.stoneWall('#5a5048'), 0.8, ch / 1.5), roughness: 0.95 }), cx, 1.48 + ch / 2, fz + (north ? -0.15 : 0.15)); } // 製作人給的大理石壁爐（裡面有火）＋上面的煙囪（深色石頭，一路到天花板）
+    let chimney = fz + (north ? 0.31 : -0.31); // 煙囪正面的位置（掛院徽）
+    if (placeProp(group, 'fireplace', cx, 0, fz + (north ? 0.05 : -0.05), fry, [2.6, 1.5, 0.85])) { const ch = r.h - 1.48; k.box(1.5, ch, 0.45, std('chimneyStone', { map: T.tile(T.stoneWall('#5a5048'), 0.8, ch / 1.5), roughness: 0.95 }), cx, 1.48 + ch / 2, fz + (north ? -0.15 : 0.15)); chimney = fz + (north ? 0.09 : -0.09); } // 製作人給的大理石壁爐（裡面有火）＋上面的煙囪（深色石頭，一路到天花板）
     else fireplace(k, cx, fz, fry);
     const toward = north ? 1 : -1;
     for (const s of [-1, 1]) { const ry = fry - s * (north ? 0.5 : -0.5) + Math.PI; if (!placeProp(group, 'armchair', cx + s * 1.6, 0, fz + toward * 1.6, ry - Math.PI, [0.9, 1.2, 0.9])) armchair(k, HOUSE[h].rug[0], cx + s * 1.6, fz + toward * 1.6, ry); } // 有製作人給的模型就用模型
     // 書架：靠在火爐那面牆的兩邊
     for (const dx of [-3.4, 3.4]) if (Math.abs(dx) + 1 < (r.x[1] - r.x[0]) / 2) { const bz = north ? r.z[0] + 0.4 : r.z[1] - 0.4; if (!placeProp(group, 'bookshelf', cx + dx, 0, bz, fry, [1.7, Math.min(2.6, r.h - 0.6), 0.5])) bookshelf(k, cx + dx, bz, fry, 1.6, Math.min(2.4, r.h - 0.8)); }
     placeProp(group, 'sofa', cx, 0, fz + toward * 3.75, fry + Math.PI, [2.1, 1.0, 1.0]); // 沙發：在小圓桌後面、面向火爐（有模型才有）
-    // 學院旗：火爐上方
-    banner(k, HOUSE[h].banner, cx, Math.min(r.h - 1.4, 3.9), north ? r.z[0] + 0.2 : r.z[1] - 0.2, fry, 1.2, 1.6); crestPlate(group, h, cx, Math.min(r.h - 1.4, 3.9), north ? r.z[0] + 0.2 : r.z[1] - 0.2, fry, 1.05);
+    crestPlate(group, h, cx, Math.min(r.h - 1.5, 3.4), chimney, fry, 1.35); // 院徽：火爐上方的煙囪
     k.build(group);
     rugAt(group, h, cx, fz + toward * 2.4, 3.6, 2.6);
     candles(group, [[cx - 0.8, 1.52, fz + toward * 0.1], [cx + 0.8, 1.52, fz + toward * 0.1]]);
@@ -490,13 +506,13 @@ Object.assign(DETAILS, {
 for (const h of ['eldrin', 'grimoire', 'belmont', 'ouroboros']) DETAILS['dorm_' + h] = (r, group) => dormDetails(r, group, h);
 
 // 美術出錯時只印警告，不要讓遊戲壞掉（灰盒照樣能玩）
-const safe = (fn) => (arg) => { try { fn(arg); } catch (e) { console.warn('場景美術出錯（先用灰盒）', e); } };
+const safe = (fn) => (arg) => { try { fn(arg); } catch (e) { (globalThis.__artErrors ??= []).push(String(e?.message ?? e)); console.warn('場景美術出錯（先用灰盒）', e); } };
 decorators.room.push(safe(({ room, group }) => {
   const st = STYLE[room.id];
   if (st) cladding(group, room, st);
   ROOM_DECOR[room.id]?.(room, group);
   DETAILS[room.id]?.(room, group);
-  const lib = { Kit, MAT, std, glow, candles, bookshelf, armchair, banner, P };
+  const lib = { Kit, MAT, std, glow, candles, bookshelf, armchair, P };
   dressRoom(room, group, lib); // 沿著牆再多擺一些家具、牆上的東西（dress.mjs）
   if (room.id === 'a4_roof') dressRoof(room, group, lib); // 屋頂看起來要像露天
   if (room.id === 'dock') dressDock(room, group, lib); // 碼頭：小船、湖上的燈和霧
