@@ -402,14 +402,14 @@ const FROM = process.env.FROM || ''; // UNTIL=act2：進到那一段就停。FRO
       await p.tap(p.page.locator('#panel-body button').last()); // 回到選單
       await p.page.locator('#s-menu').waitFor({ state: 'visible', timeout: 60000 }).catch(() => p.issue('結算後沒回到選單'));
     });
-    result.reached = await seg();
+    result.reached = '第一章完，回到選單';
   } catch (e) {
     if (e.message !== '到此為止') {
     console.log('測試中斷：', e.message.split('\n')[0]); issues.push(`測試中斷：${e.message.split('\n')[0]}`);
     for (const p of P) await p.shot('crash');
     }
   }
-  result.reached = await P[0].st().then((s) => s?.seg).catch(() => '?');
+  result.reached ??= await P[0].st().then((s) => s?.seg).catch(() => '?');
   console.log('\n======== 結果 ========');
   console.log(result.steps.join('\n'));
   console.log('到達：', result.reached, result.lost ? `（失敗場：${result.lost}，已重來）` : '');
