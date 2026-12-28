@@ -361,9 +361,32 @@ const FROM = process.env.FROM || ''; // UNTIL=act2：進到那一段就停。FRO
       }
       result.lost = want; throw new Error('到此為止');
     }
+    // 被拖進蝕巢：按「試著自己掙脫」，在畫面上真的解那一題（四種都會），解開就回去繼續
+    const { LIAR_SETS } = await import('../../server/judge.mjs');
+    async function selfRescue(p) {
+      if (p.rescuing || !(await p.page.isVisible('#a4bound'))) return; p.rescuing = true;
+      try {
+        p.log('被拖進蝕巢了，試著自己解開'); const body = p.page.locator('#panel-body');
+        for (let n = 0; n < 6 && await p.page.isVisible('#a4bound'); n++) {
+          await p.tap('#a4bound button'); await sleep(1500);
+          const q = await p.page.evaluate(() => window.__conn.request({ t: 'peek', pid: 'S' })); if (q.t !== 'peek') break; p.log('　自救題', q.pid);
+          if (q.pid === 'S1') { // 用學院的英文名解密
+            const key = p.house.toUpperCase(); let i = 0; await p.type(body.locator('input').first(), [...q.content.cipher].map((c) => (/[A-Z]/.test(c) ? String.fromCharCode(65 + (c.charCodeAt(0) - key.charCodeAt(i++ % key.length) + 26) % 26) : c)).join('')); await p.tap(body.locator('.row button').first());
+          } else if (q.pid === 'S2') { for (const d of q.content.rounds) { await p.tap(body.locator('.compass8 button.listen')); await sleep(400); await p.tap(body.locator('.compass8 button').nth([7, 0, 1, 6, -1, 2, 5, 4, 3].indexOf(d / 45))); await sleep(300); }
+          } else if (q.pid === 'S3') {
+            const g = ['..5.64', '..45.3', '.4.621', '..6.35', '.....2', '....4.'].map((r) => [...r].map((c) => (c === '.' ? 0 : +c))), todo = []; g.forEach((r, i) => r.forEach((v, k) => { if (!v) todo.push([i, k]); }));
+            const can = (r, c, v) => { for (let k = 0; k < 6; k++) if (g[r][k] === v || g[k][c] === v) return false; const br = r - (r % 2), bc = c - (c % 3); for (let i = 0; i < 2; i++) for (let k = 0; k < 3; k++) if (g[br + i][bc + k] === v) return false; return true; };
+            const fill = (i) => { if (i === todo.length) return true; const [r, c] = todo[i]; for (let v = 1; v < 7; v++) if (can(r, c, v)) { g[r][c] = v; if (fill(i + 1)) return true; g[r][c] = 0; } return false; }; fill(0);
+            for (const [r, c] of todo) for (let k = 0; k < g[r][c]; k++) await p.tap(body.locator('.sudoku button').nth(r * 6 + c)); await sleep(5500);
+          } else if (q.pid === 'S4') { const m = LIAR_SETS.find((x) => String(x.says) === String(q.content.says)); await p.tap(body.locator('.row button').nth(['left', 'middle', 'right'].indexOf(m.root))); }
+          await sleep(3000); await p.closePanel(); await sleep(1000);
+        }
+        if (await p.page.isVisible('#a4bound')) p.issue('被綁在蝕巢，自救題解不開'); else p.log('　掙脫了，回去繼續');
+      } finally { p.rescuing = false; }
+    }
     if (after(await seg()) <= 6) {
       step('第四幕：被抓到就連點掙脫；鐵門（P26）走到一次後躲起來遠距解開');
-      for (const p of P) p.hook = async () => { if (await p.page.isVisible('#a4grab')) { p.log('被抓到了！連點掙脫'); for (let k = 0; k < 14; k++) { if (p.mobile) await p.page.locator('#a4grab').tap().catch(() => {}); else await p.page.keyboard.press('Space'); await sleep(60); } await sleep(1500); } };
+      for (const p of P) p.hook = async () => { if (await p.page.isVisible('#a4grab')) { p.log('被抓到了！連點掙脫'); for (let k = 0; k < 14; k++) { if (p.mobile) await p.page.locator('#a4grab').tap().catch(() => {}); else await p.page.keyboard.press('Space'); await sleep(60); } await sleep(1500); } await selfRescue(p); };
       await all((p) => p.clearTalk()); await sleep(2000); await all((p) => p.clearTalk());
       const pr = P.find((p) => p.mobile) ?? host;
       await pr.inspect(A4.A4_THINGS.find((t) => t.id === 'ironDoor')); await pr.checkLayout('P26（走到）'); await pr.closePanel();
@@ -375,14 +398,21 @@ const FROM = process.env.FROM || ''; // UNTIL=act2：進到那一段就停。FRO
       await solveCheck(pr, 'P26');
       step('第四幕：機械室：齒輪（P27）、照童謠的節奏敲（P28）');
       await all((p) => p.walk({ x: 150 + P.indexOf(p), z: 6, tol: 1 }, { label: '機械室' }));
-      await host.inspect(A4.A4_THINGS.find((t) => t.id === 'gearwall')); await host.checkLayout('P27');
-      const gears = D.CHAPTER1.P27.ans.split(',').slice(1);
-      for (let k = 0; k < 3; k++) await host.page.locator(`${MAIN} .gears select`).nth(k).selectOption(gears[k]);
-      await host.tap(host.page.locator(`${MAIN} > button`).last()); await solveCheck(host, 'P27');
-      await host.inspect(A4.A4_THINGS.find((t) => t.id === 'pendulum')); await host.checkLayout('P28');
-      const btns = host.page.locator(`${MAIN} .row button`);
-      for (const ch of D.CHAPTER1.P28.ans) await host.tap(btns.nth(ch === 'L' ? 0 : 1));
-      await host.tap(btns.last()); await solveCheck(host, 'P28');
+      // 解到一半可能被守夜人抓走：掙脫以後再來一次（真人也是這樣）
+      const under = async (pid, fn) => { for (let k = 0; k < 6 && !(await host.st()).solved.includes(pid); k++) { try { await host.clearTalk(); await fn(k === 0); if (await host.page.waitForFunction((q) => window.__ml.state.solved.includes(q), pid, { timeout: 15000 }).catch(() => null)) break; } catch (e) { host.log(`${pid} 解到一半被打斷，重來：`, e.message.split('\n')[0]); } await host.hook(); await host.closePanel(); await sleep(1500); } await solveCheck(host, pid); };
+      const quick = { timeout: 8000 };
+      await under('P27', async (first) => {
+        await host.inspect(A4.A4_THINGS.find((t) => t.id === 'gearwall')); if (first) await host.checkLayout('P27');
+        const gears = D.CHAPTER1.P27.ans.split(',').slice(1);
+        for (let k = 0; k < 3; k++) await host.page.locator(`${MAIN} .gears select`).nth(k).selectOption(gears[k], quick);
+        await host.tap(host.page.locator(`${MAIN} > button`).last(), quick);
+      });
+      await under('P28', async (first) => {
+        await host.inspect(A4.A4_THINGS.find((t) => t.id === 'pendulum')); if (first) await host.checkLayout('P28');
+        const btns = host.page.locator(`${MAIN} .row button`);
+        for (const ch of D.CHAPTER1.P28.ans) await host.tap(btns.nth(ch === 'L' ? 0 : 1), quick);
+        await host.tap(btns.last(), quick);
+      });
       step('第四幕：屋頂的符文石板（P29）：照 MILNER 的順序一格一格踩');
       const ROOF = A4.ROOF, word = D.CHAPTER1.P29.word, AT = A4.ROOF_AT;
       const bfs = () => { const q = []; const prev = new Map(); for (let c = 0; c < 6; c++) if (ROOF[5][c] === word[0]) { q.push([c, 5, 0]); prev.set(`${c},5,0`, null); } while (q.length) { const [c, r, i] = q.shift(); if (r === 0) { const out = []; let k = `${c},${r},${i}`; while (k) { out.unshift(k.split(',').map(Number)); k = prev.get(k); } return out; } for (const [dc, dr] of [[0, -1], [1, 0], [-1, 0], [0, 1]]) { const nc = c + dc, nr = r + dr, ni = (i + 1) % word.length; if (nc < 0 || nr < 0 || nc > 5 || nr > 5 || ROOF[nr][nc] !== word[ni]) continue; const k = `${nc},${nr},${ni}`; if (prev.has(k)) continue; prev.set(k, `${c},${r},${i}`); q.push([nc, nr, ni]); } } return null; };
