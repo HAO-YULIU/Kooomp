@@ -92,6 +92,7 @@ const FROM = process.env.FROM || ''; // UNTIL=act2：進到那一段就停。FRO
     await host.shot('in-game');
     const after = (s) => ['prologue', 'act1', 'act2', 'act3a', 'act3b', 'act3c', 'act4', 'epilogue'].indexOf(s);
     if (FROM) { step(`（跳到 ${FROM}）`); await host.tap('#btn-devtools'); await sleep(800); await host.tap(host.page.locator('#devtools .dt-row').first().locator('button').nth(after(FROM))); await sleep(8000); await host.tap('#btn-devtools').catch(() => {}); await all((p) => p.clearTalk()); }
+    await all((p) => p.page.evaluate(() => { document.getElementById('dev').hidden = true; })); // 測試面板在手機上會蓋住「探查」（玩家沒有這塊）
     const seg = async () => (await host.st()).seg;
     const waitSeg = async (s) => { await all((p) => p.waitFor((x) => window.__ml?.state.segment === x, s, { ms: 120000, label: `進到 ${s}` })); if (process.env.UNTIL === s) { step(`只測到這裡（UNTIL=${s}）`); throw new Error('到此為止'); } };
 
